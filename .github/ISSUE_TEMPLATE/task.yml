@@ -9,7 +9,7 @@ body:
     id: task_name
     attributes:
       label: Tên công việc
-      placeholder: Ví dụ: Thiết kế giao diện quản lý cây cảnh
+      placeholder: "Ví dụ: Thiết kế giao diện quản lý cây cảnh"
     validations:
       required: true
 
