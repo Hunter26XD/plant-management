@@ -1,0 +1,36 @@
+
+name: Đề xuất chức năng
+description: Đề xuất chức năng mới cho hệ thống
+title: "[FEATURE] "
+labels: ["feature"]
+
+body:
+  - type: input
+    id: feature_name
+    attributes:
+      label: Tên chức năng
+      placeholder: Ví dụ: Quản lý nhà cung cấp
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Vấn đề cần giải quyết
+      placeholder: Chức năng này giải quyết vấn đề gì?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Mô tả chức năng đề xuất
+      placeholder: Trình bày cách chức năng hoạt động...
+    validations:
+      required: true
+
+  - type: textarea
+    id: benefits
+    attributes:
+      label: Lợi ích
+      placeholder: Chức năng mang lại lợi ích gì?
