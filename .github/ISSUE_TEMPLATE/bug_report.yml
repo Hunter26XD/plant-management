@@ -14,7 +14,7 @@ body:
     id: location
     attributes:
       label: Vị trí phát sinh lỗi
-      placeholder: Ví dụ: Quản lý cây cảnh
+      placeholder: "Ví dụ: Quản lý cây cảnh"
     validations:
       required: true
 
