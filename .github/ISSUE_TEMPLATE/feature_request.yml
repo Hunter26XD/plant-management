@@ -9,7 +9,7 @@ body:
     id: feature_name
     attributes:
       label: Tên chức năng
-      placeholder: Ví dụ: Quản lý nhà cung cấp
+      placeholder: "Ví dụ: Quản lý nhà cung cấp"
     validations:
       required: true
 
