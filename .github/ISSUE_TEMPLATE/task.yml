@@ -1,0 +1,44 @@
+
+name: Công việc
+description: Tạo công việc cần thực hiện trong dự án
+title: "[TASK] "
+labels: ["task"]
+
+body:
+  - type: input
+    id: task_name
+    attributes:
+      label: Tên công việc
+      placeholder: Ví dụ: Thiết kế giao diện quản lý cây cảnh
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Mô tả công việc
+      placeholder: Công việc cần thực hiện là gì?
+    validations:
+      required: true
+
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Yêu cầu hoàn thành
+      placeholder: |
+        - [ ] Hoàn thành giao diện
+        - [ ] Kiểm tra hiển thị
+        - [ ] Cập nhật tài liệu
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Mức độ ưu tiên
+      options:
+        - Cao
+        - Trung bình
+        - Thấp
+    validations:
+      required: true

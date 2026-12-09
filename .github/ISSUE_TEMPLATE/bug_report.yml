@@ -1,0 +1,54 @@
+
+name: Báo cáo lỗi
+description: Báo cáo lỗi phát sinh trong hệ thống
+title: "[BUG] "
+labels: ["bug"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Vui lòng cung cấp thông tin chi tiết về lỗi.
+
+  - type: input
+    id: location
+    attributes:
+      label: Vị trí phát sinh lỗi
+      placeholder: Ví dụ: Quản lý cây cảnh
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Mô tả lỗi
+      placeholder: Mô tả lỗi bạn gặp phải...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện lỗi
+      placeholder: |
+        1. Truy cập...
+        2. Chọn...
+        3. Quan sát...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Kết quả mong đợi
+      placeholder: Hệ thống nên hoạt động như thế nào?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Kết quả thực tế
+      placeholder: Hệ thống đang hoạt động như thế nào?
+    validations:
+      required: true
