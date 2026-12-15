@@ -76,7 +76,7 @@ lịch sử giao dịch để phục vụ việc kiểm tra, đối soát.
 
 ### 2.3. Tầng dữ liệu và tài liệu (Database & Documentation)
 
-Sử dụng MySQL để lưu trữ dữ liệu có cấu trúc như thông tin doanh nghiệp,
+Sử dụng PostgreSQL để lưu trữ dữ liệu có cấu trúc như thông tin doanh nghiệp,
 cửa hàng, nhân viên, cây cảnh, sản phẩm, khách hàng, nhà cung cấp, đơn
 hàng và các giao dịch kho.
 

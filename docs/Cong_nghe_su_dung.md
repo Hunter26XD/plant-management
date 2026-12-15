@@ -24,9 +24,9 @@ và Express.js để xây dựng REST API. Cách tiếp cận này giúp xử l�
 nghiệp vụ hệ thống, kết nối cơ sở dữ liệu và đồng bộ ngôn ngữ TypeScript
 giữa Frontend và Backend, thuận tiện cho nhóm 2 thành viên phát triển.
 
-**Cơ sở dữ liệu: MySQL**
+**Cơ sở dữ liệu: PostgreSQL**
 
-Sử dụng MySQL để lưu trữ và quản lý dữ liệu có quan hệ chặt chẽ như
+Sử dụng PostgreSQL để lưu trữ và quản lý dữ liệu có quan hệ chặt chẽ như
 doanh nghiệp, cửa hàng, nhân viên, vai trò, danh mục cây cảnh, sản phẩm,
 phiếu nhập hàng, tồn kho và đơn hàng sỉ/lẻ.
 
