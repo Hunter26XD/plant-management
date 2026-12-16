@@ -20,6 +20,12 @@ const fullName = z
   .max(100, 'Họ tên tối đa 100 ký tự');
 
 const statuses = ['active', 'locked', 'disabled'];
+
+const roleName = z
+  .string({ required_error: 'Tên vai trò là bắt buộc' })
+  .trim()
+  .regex(/^[a-z][a-z0-9_]{2,49}$/, 'Tên gồm 3 đến 50 ký tự: chữ thường, số, dấu gạch dưới, bắt đầu bằng chữ cái');
+const roleDescription = z.string().trim().max(255, 'Mô tả tối đa 255 ký tự');
 const optionalId = z.preprocess(
   (v) => (v === '' || v === null ? undefined : v),
   z.coerce.number().int().positive('Mã không hợp lệ').optional()
@@ -51,6 +57,22 @@ const schemas = {
   assignRole: z.object({
     roleId: z.coerce.number({ invalid_type_error: 'Chọn role' }).int().positive('Chọn role'),
     storeId: optionalId,
+  }),
+  createRole: z.object({
+    name: roleName,
+    scope: z.enum(['platform', 'store'], { errorMap: () => ({ message: 'Phạm vi phải là platform hoặc store' }) }),
+    description: roleDescription.optional(),
+  }),
+  updateRole: z
+    .object({ name: roleName.optional(), description: roleDescription.optional() })
+    .refine((o) => Object.keys(o).length > 0, { message: 'Cần ít nhất một trường để cập nhật' }),
+  setPermissions: z.object({
+    permissionIds: z
+      .array(z.coerce.number().int().positive(), {
+        required_error: 'Thiếu danh sách quyền',
+        invalid_type_error: 'Danh sách quyền không hợp lệ',
+      })
+      .max(500, 'Quá nhiều quyền'),
   }),
   id: z.coerce.number().int().positive(),
 };
