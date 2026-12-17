@@ -14,6 +14,10 @@ app.use('/api/v1/auth', require('./routes/auth'));
 app.use('/api/v1/accounts', require('./routes/accounts'));
 app.use('/api/v1/roles', require('./routes/roles'));
 app.use('/api/v1/permissions', require('./routes/permissions'));
+app.use('/api/v1/stores', require('./routes/stores'));
+app.use('/api/v1/categories', require('./routes/categories'));
+app.use('/api/v1/plants', require('./routes/plants'));
+app.use('/api/v1/accessories', require('./routes/accessories'));
 app.use('/api', notFound);
 
 // Phục vụ giao diện đã build (ui/dist). Chạy "npm run build" trong thư mục ui trước

@@ -5,7 +5,7 @@ const pool = require('../db');
 const config = require('../config');
 const { HttpError, wrap } = require('../errors');
 const { schemas, parse } = require('../schemas');
-const { toDto, insertAccount, loadPermissions, loadRoles } = require('../lib');
+const { toDto, insertAccount, loadPermissions, loadStorePermissions, loadRoles } = require('../lib');
 const { authenticate } = require('../middleware');
 
 // Giới hạn đăng nhập sai: 5 lần mỗi 15 phút cho mỗi cặp IP và email (lưu trong bộ nhớ)
@@ -59,7 +59,13 @@ router.post('/login', wrap(async (req, res) => {
 
 router.get('/me', authenticate, wrap(async (req, res) => {
   const [roles, permissions] = await Promise.all([loadRoles(req.account.id), loadPermissions(req.account.id)]);
-  res.json({ data: { account: toDto(req.account), roles, permissions } });
+  // Quyền trong cửa hàng đang chọn (header X-Store-Id): quyền nền tảng cộng quyền của vai trò ở cửa hàng đó
+  const storeId = Number(req.headers['x-store-id']);
+  let permissionsInStore = permissions;
+  if (Number.isInteger(storeId) && storeId > 0) {
+    permissionsInStore = [...new Set([...permissions, ...(await loadStorePermissions(req.account.id, storeId))])].sort();
+  }
+  res.json({ data: { account: toDto(req.account), roles, permissions, permissionsInStore } });
 }));
 
 router.post('/change-password', authenticate, wrap(async (req, res) => {
