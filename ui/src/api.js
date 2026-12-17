@@ -20,6 +20,8 @@ export class ApiError extends Error {
 export async function api(path, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (getToken()) headers.Authorization = `Bearer ${getToken()}`;
+  const storeId = localStorage.getItem('storeId'); // cửa hàng đang làm việc, chọn ở thanh trên
+  if (storeId) headers['X-Store-Id'] = storeId;
 
   let res;
   try {

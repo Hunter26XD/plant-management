@@ -35,7 +35,9 @@ export function AuthProvider({ children }) {
   }, [loadMe]);
 
   const value = useMemo(
-    () => ({ me, loading, login, logout, reload: loadMe, can: (p) => !!me && me.permissions.includes(p) }),
+    () => ({ me, loading, login, logout, reload: loadMe,
+      can: (p) => !!me && me.permissions.includes(p),                                   // quyền cấp nền tảng
+      canStore: (p) => !!me && (me.permissionsInStore || me.permissions).includes(p) }), // quyền trong cửa hàng đang chọn
     [me, loading, login, logout, loadMe]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

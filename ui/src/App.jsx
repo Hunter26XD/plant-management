@@ -7,6 +7,12 @@ import Accounts from './pages/Accounts.jsx';
 import AccountDetail from './pages/AccountDetail.jsx';
 import Roles from './pages/Roles.jsx';
 import RoleDetail from './pages/RoleDetail.jsx';
+import Stores from './pages/Stores.jsx';
+import Categories from './pages/Categories.jsx';
+import Plants from './pages/Plants.jsx';
+import PlantDetail from './pages/PlantDetail.jsx';
+import Accessories from './pages/Accessories.jsx';
+import { useStore } from './store.jsx';
 
 const useHome = () => {
   const { can } = useAuth();
@@ -30,7 +36,8 @@ function PublicOnly() {
 
 // Trang cần đăng nhập, kèm thanh điều hướng
 function Protected() {
-  const { me, loading, logout, can } = useAuth();
+  const { me, loading, logout, can, canStore } = useAuth();
+  const { stores, storeId, setStoreId } = useStore();
   if (loading) return <main><div className="card">Đang tải...</div></main>;
   if (!me) return <Navigate to="/login" replace />;
   const cls = ({ isActive }) => (isActive ? 'on' : undefined);
@@ -39,10 +46,20 @@ function Protected() {
       <header>
         <strong>Quản lý cây cảnh</strong>
         <nav>
+          {canStore('store:read') && <NavLink to="/stores" className={cls}>Cửa hàng</NavLink>}
+          {canStore('category:read') && <NavLink to="/categories" className={cls}>Danh mục</NavLink>}
+          {canStore('plant:read') && <NavLink to="/plants" className={cls}>Cây cảnh</NavLink>}
+          {canStore('accessory:read') && <NavLink to="/accessories" className={cls}>Phụ kiện</NavLink>}
           {can('account:read') && <NavLink to="/accounts" className={cls}>Tài khoản</NavLink>}
           {can('role:read') && <NavLink to="/roles" className={cls}>Vai trò</NavLink>}
           <NavLink to="/profile" className={cls}>Hồ sơ</NavLink>
         </nav>
+        {stores.length > 0 && (
+          <select className="store-select" aria-label="Cửa hàng đang làm việc" value={storeId || ''}
+            onChange={(e) => setStoreId(Number(e.target.value))}>
+            {stores.map((s) => <option key={s.id} value={s.id}>{s.isBranch ? '— ' : ''}{s.name}</option>)}
+          </select>
+        )}
         <span id="who">{me.account.fullName}</span>
         <button className="link" onClick={logout}>Đăng xuất</button>
       </header>
@@ -63,6 +80,11 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/accounts" element={<Accounts />} />
         <Route path="/accounts/:id" element={<AccountDetail />} />
+        <Route path="/stores" element={<Stores />} />
+        <Route path="/categories" element={<Categories />} />
+        <Route path="/plants" element={<Plants />} />
+        <Route path="/plants/:id" element={<PlantDetail />} />
+        <Route path="/accessories" element={<Accessories />} />
         <Route path="/roles" element={<Roles />} />
         <Route path="/roles/:id" element={<RoleDetail />} />
       </Route>
