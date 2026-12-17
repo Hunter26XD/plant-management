@@ -5,6 +5,8 @@ import Register from './pages/Register.jsx';
 import Profile from './pages/Profile.jsx';
 import Accounts from './pages/Accounts.jsx';
 import AccountDetail from './pages/AccountDetail.jsx';
+import Roles from './pages/Roles.jsx';
+import RoleDetail from './pages/RoleDetail.jsx';
 
 const useHome = () => {
   const { can } = useAuth();
@@ -38,6 +40,7 @@ function Protected() {
         <strong>Quản lý cây cảnh</strong>
         <nav>
           {can('account:read') && <NavLink to="/accounts" className={cls}>Tài khoản</NavLink>}
+          {can('role:read') && <NavLink to="/roles" className={cls}>Vai trò</NavLink>}
           <NavLink to="/profile" className={cls}>Hồ sơ</NavLink>
         </nav>
         <span id="who">{me.account.fullName}</span>
@@ -60,6 +63,8 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/accounts" element={<Accounts />} />
         <Route path="/accounts/:id" element={<AccountDetail />} />
+        <Route path="/roles" element={<Roles />} />
+        <Route path="/roles/:id" element={<RoleDetail />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

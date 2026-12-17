@@ -1,12 +1,12 @@
 -- Chạy lại nhiều lần được (idempotent)
 BEGIN;
 
-INSERT INTO roles (name, scope, description) VALUES
-  ('platform_admin', 'platform', 'Quản trị nền tảng'),
-  ('store_owner', 'store', 'Chủ cửa hàng'),
-  ('store_manager', 'store', 'Quản lý cửa hàng'),
-  ('sales_staff', 'store', 'Nhân viên bán hàng'),
-  ('warehouse_staff', 'store', 'Nhân viên kho')
+INSERT INTO roles (name, scope, description, is_system) VALUES
+  ('platform_admin', 'platform', 'Quản trị nền tảng', true),
+  ('store_owner', 'store', 'Chủ cửa hàng', true),
+  ('store_manager', 'store', 'Quản lý cửa hàng', true),
+  ('sales_staff', 'store', 'Nhân viên bán hàng', true),
+  ('warehouse_staff', 'store', 'Nhân viên kho', true)
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO permissions (code, description) VALUES
@@ -19,8 +19,12 @@ INSERT INTO permissions (code, description) VALUES
   ('account:create', 'Tạo tài khoản'),
   ('account:update', 'Sửa hoặc khóa tài khoản'),
   ('account:delete', 'Xóa tài khoản'),
-  ('role:read', 'Xem role và quyền'),
-  ('role:assign', 'Gán hoặc gỡ role'),
+  ('role:read', 'Xem vai trò'),
+  ('role:create', 'Tạo vai trò'),
+  ('role:update', 'Sửa vai trò và quyền của vai trò'),
+  ('role:delete', 'Xóa vai trò'),
+  ('role:assign', 'Gán hoặc gỡ vai trò của tài khoản'),
+  ('permission:read', 'Xem danh sách quyền'),
   ('plant:read', 'Xem cây'),
   ('plant:create', 'Thêm cây'),
   ('plant:update', 'Sửa cây'),
@@ -35,20 +39,16 @@ INSERT INTO permissions (code, description) VALUES
   ('report:read', 'Xem báo cáo')
 ON CONFLICT (code) DO NOTHING;
 
+-- platform_admin luôn có mọi quyền
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
+WHERE r.name = 'platform_admin'
+ON CONFLICT DO NOTHING;
+
+-- Các vai trò còn lại
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM (VALUES
-  ('platform_admin', 'profile:read'),
-  ('platform_admin', 'profile:update'),
-  ('platform_admin', 'store:read'),
-  ('platform_admin', 'store:create'),
-  ('platform_admin', 'store:update'),
-  ('platform_admin', 'account:read'),
-  ('platform_admin', 'account:create'),
-  ('platform_admin', 'account:update'),
-  ('platform_admin', 'account:delete'),
-  ('platform_admin', 'role:read'),
-  ('platform_admin', 'role:assign'),
   ('store_owner', 'profile:read'),
   ('store_owner', 'profile:update'),
   ('store_owner', 'store:read'),

@@ -26,6 +26,7 @@ CREATE TABLE roles (
   name        VARCHAR(50) NOT NULL UNIQUE,
   scope       VARCHAR(10) NOT NULL CHECK (scope IN ('platform', 'store')),
   description TEXT,
+  is_system   BOOLEAN NOT NULL DEFAULT false,  -- vai trò mặc định của hệ thống: không xóa, không đổi tên
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

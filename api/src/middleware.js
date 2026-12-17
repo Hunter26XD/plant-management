@@ -28,11 +28,16 @@ async function authenticate(req, res, next) {
   }
 }
 
-// Mặc định từ chối: không có quyền thì 403
-const can = (permission) => async (req, res, next) => {
+// Middleware phân quyền. Mặc định từ chối: không có quyền thì 403.
+//   can('account:read')                 -> cần quyền đó
+//   can('role:update', 'role:create')   -> chỉ cần MỘT trong các quyền (hoặc)
+//   router.get('/', can('a'), can('b'), ...) -> cần CẢ HAI (và)
+// Quyền được đọc từ database ở mỗi request (nhớ lại trong req nên gọi nhiều can() chỉ truy vấn một lần),
+// vì vậy đổi cấu hình quyền có hiệu lực ngay ở request kế tiếp.
+const can = (...codes) => async (req, res, next) => {
   try {
-    const permissions = await loadPermissions(req.account.id);
-    if (!permissions.includes(permission)) {
+    if (!req.permissions) req.permissions = await loadPermissions(req.account.id);
+    if (!codes.some((code) => req.permissions.includes(code))) {
       throw new HttpError(403, 'FORBIDDEN', 'Bạn không có quyền thực hiện thao tác này');
     }
     next();

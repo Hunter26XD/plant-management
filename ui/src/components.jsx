@@ -22,3 +22,9 @@ export const Denied = () => (
 );
 
 export const fmtDate = (d) => new Date(d).toLocaleString('vi-VN');
+
+const RESOURCE_LABELS = {
+  profile: 'Hồ sơ', store: 'Cửa hàng', account: 'Tài khoản', role: 'Vai trò', permission: 'Quyền',
+  plant: 'Cây cảnh', inventory: 'Kho', consultation: 'Tư vấn', report: 'Báo cáo',
+};
+export const resourceLabel = (r) => RESOURCE_LABELS[r] || r;
