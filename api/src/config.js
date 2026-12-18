@@ -5,6 +5,7 @@ const config = {
   databaseUrl: process.env.DATABASE_URL,
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1h',
+  corsOrigin: process.env.CORS_ORIGIN, // để trống nếu giao diện chạy cùng địa chỉ với API
 };
 
 for (const key of ['databaseUrl', 'jwtSecret']) {

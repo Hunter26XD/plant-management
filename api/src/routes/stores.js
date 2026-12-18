@@ -6,6 +6,7 @@ const { parse } = require('../schemas');
 const { camelize, loadPermissions, loadStorePermissions } = require('../lib');
 const { authenticate, onStoreParam } = require('../middleware');
 const { text, optText, optId, z } = require('../crud');
+const { pageNumber } = require('../ids');
 
 router.use(authenticate);
 
@@ -20,7 +21,7 @@ const updateSchema = z
   .partial()
   .refine((o) => Object.keys(o).length > 0, { message: 'Cần ít nhất một trường để cập nhật' });
 const listQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageNumber,
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().max(100).optional(),
 });

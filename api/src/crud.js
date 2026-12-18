@@ -6,6 +6,7 @@ const pool = require('./db');
 const { HttpError, wrap } = require('./errors');
 const { parse } = require('./schemas');
 const { camelize } = require('./lib');
+const { idNumber, pageNumber, parseId } = require('./ids');
 const { authenticate, inStore } = require('./middleware');
 
 // ----- Các mảnh schema dùng lại -----
@@ -17,7 +18,7 @@ const optText = (label, max) =>
     z.string({ invalid_type_error: `${label} không hợp lệ` }).trim().max(max, `${label} tối đa ${max} ký tự`).nullable().optional());
 const optId = (label) =>
   z.preprocess((v) => (v === '' ? null : v),
-    z.coerce.number({ invalid_type_error: `${label} không hợp lệ` }).int(`${label} không hợp lệ`).positive(`${label} không hợp lệ`).nullable().optional());
+    idNumber(`${label} không hợp lệ`).nullable().optional());
 const money = (label) =>
   z.preprocess((v) => (v === '' || v === null ? undefined : v),
     z.coerce.number({ invalid_type_error: `${label} không hợp lệ` })
@@ -25,11 +26,11 @@ const money = (label) =>
 const bool = z.boolean({ invalid_type_error: 'Trạng thái không hợp lệ' }).optional();
 
 const listQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageNumber,
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().max(100).optional(),
   active: z.enum(['true', 'false']).optional(),
-  categoryId: z.coerce.number().int().positive().optional(),
+  categoryId: idNumber().optional(),
 });
 
 const nonEmpty = (o) => Object.keys(o).length > 0;
@@ -38,21 +39,21 @@ function crudRouter(cfg) {
   const { table, perm, select, joins = '', searchCols = [], columns, createSchema, parent, validate } = cfg;
   const updateSchema = createSchema.partial().refine(nonEmpty, { message: 'Cần ít nhất một trường để cập nhật' });
   const router = express.Router({ mergeParams: true });
-  router.use(authenticate);
+  if (!parent) router.use(authenticate); // biến thể nằm dưới /plants nên đã được xác thực ở router cha
 
   // Phạm vi dữ liệu: theo cửa hàng, hoặc theo cây cha (với biến thể)
   async function scopeOf(req) {
     if (!parent) return { col: 'store_id', val: req.store.id };
-    const pid = Number(req.params[parent.param]);
-    const ok = Number.isInteger(pid) && pid > 0 &&
+    const pid = parseId(req.params[parent.param]);
+    const ok = pid &&
       (await pool.query(`SELECT 1 FROM ${parent.table} WHERE id = $1 AND store_id = $2`, [pid, req.store.id])).rowCount;
     if (!ok) throw new HttpError(404, 'NOT_FOUND', parent.notFound);
     return { col: parent.column, val: pid };
   }
 
   const idOf = (req) => {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) throw new HttpError(404, 'NOT_FOUND', cfg.notFound);
+    const id = parseId(req.params.id);
+    if (!id) throw new HttpError(404, 'NOT_FOUND', cfg.notFound);
     return id;
   };
 

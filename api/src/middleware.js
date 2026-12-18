@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const pool = require('./db');
 const config = require('./config');
 const { HttpError } = require('./errors');
+const { parseId } = require('./ids');
 const { ACCOUNT_COLUMNS, loadPermissions, loadStorePermissions } = require('./lib');
 
 async function authenticate(req, res, next) {
@@ -12,7 +13,7 @@ async function authenticate(req, res, next) {
     }
     let payload;
     try {
-      payload = jwt.verify(token, config.jwtSecret);
+      payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
     } catch {
       throw new HttpError(401, 'UNAUTHENTICATED', 'Token không hợp lệ hoặc đã hết hạn');
     }
@@ -52,8 +53,8 @@ const can = (...codes) => async (req, res, next) => {
 function storeGuard(codes, getRaw, source) {
   return async (req, res, next) => {
     try {
-      const id = Number(getRaw(req));
-      if (!Number.isInteger(id) || id <= 0) {
+      const id = parseId(getRaw(req));
+      if (!id) {
         throw source === 'header'
           ? new HttpError(400, 'VALIDATION_ERROR', 'Thiếu hoặc sai header X-Store-Id (mã cửa hàng đang làm việc)', {
               storeId: 'Hãy chọn cửa hàng đang làm việc',

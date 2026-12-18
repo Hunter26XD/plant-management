@@ -6,7 +6,9 @@ const pool = require('./db');
 const { notFound, errorHandler } = require('./errors');
 
 const app = express();
-app.use(cors());
+app.disable('x-powered-by');
+// Giao diện được API phục vụ cùng nguồn nên không cần CORS. Chỉ bật khi chạy giao diện ở địa chỉ khác.
+if (config.corsOrigin) app.use(cors({ origin: config.corsOrigin.split(',').map((s) => s.trim()) }));
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/v1/health', (req, res) => res.json({ data: { ok: true } }));
