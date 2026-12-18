@@ -60,4 +60,23 @@ async function loadRoles(accountId) {
   }));
 }
 
-module.exports = { toDto, ACCOUNT_COLUMNS, insertAccount, loadPermissions, loadRoles };
+// Quyền của tài khoản trong một cửa hàng cụ thể. Vai trò gán ở cửa hàng chính cũng áp dụng cho
+// các chi nhánh của nó (chủ cửa hàng quản lý luôn chi nhánh).
+async function loadStorePermissions(accountId, storeId) {
+  const { rows } = await pool.query(
+    `SELECT DISTINCT p.code
+       FROM account_roles ar
+       JOIN role_permissions rp ON rp.role_id = ar.role_id
+       JOIN permissions p ON p.id = rp.permission_id
+      WHERE ar.account_id = $1
+        AND ar.store_id IS NOT NULL
+        AND ar.store_id IN ($2::bigint, (SELECT parent_id FROM stores WHERE id = $2::bigint))`,
+    [accountId, storeId]
+  );
+  return rows.map((r) => r.code);
+}
+
+const camelize = (row) =>
+  Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]));
+
+module.exports = { toDto, ACCOUNT_COLUMNS, insertAccount, loadPermissions, loadStorePermissions, loadRoles, camelize };

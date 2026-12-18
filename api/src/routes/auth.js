@@ -5,8 +5,9 @@ const pool = require('../db');
 const config = require('../config');
 const { HttpError, wrap } = require('../errors');
 const { schemas, parse } = require('../schemas');
-const { toDto, insertAccount, loadPermissions, loadRoles } = require('../lib');
+const { toDto, insertAccount, loadPermissions, loadStorePermissions, loadRoles } = require('../lib');
 const { authenticate } = require('../middleware');
+const { parseId } = require('../ids');
 
 // Giới hạn đăng nhập sai: 5 lần mỗi 15 phút cho mỗi cặp IP và email (lưu trong bộ nhớ)
 const MAX_FAILS = 5;
@@ -21,6 +22,9 @@ function checkLimit(key) {
   }
 }
 function addFail(key) {
+  if (fails.size > 5000) { // dọn các mục đã hết hạn để bộ nhớ không phình mãi
+    for (const [k, v] of fails) if (v.resetAt <= Date.now()) fails.delete(k);
+  }
   const entry = fails.get(key);
   if (!entry || entry.resetAt <= Date.now()) fails.set(key, { count: 1, resetAt: Date.now() + WINDOW_MS });
   else entry.count += 1;
@@ -53,13 +57,19 @@ router.post('/login', wrap(async (req, res) => {
   }
   fails.delete(key);
 
-  const token = jwt.sign({ sub: row.id }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+  const token = jwt.sign({ sub: row.id }, config.jwtSecret, { algorithm: 'HS256', expiresIn: config.jwtExpiresIn });
   res.json({ data: { token, account: toDto(row) } });
 }));
 
 router.get('/me', authenticate, wrap(async (req, res) => {
   const [roles, permissions] = await Promise.all([loadRoles(req.account.id), loadPermissions(req.account.id)]);
-  res.json({ data: { account: toDto(req.account), roles, permissions } });
+  // Quyền trong cửa hàng đang chọn (header X-Store-Id): quyền nền tảng cộng quyền của vai trò ở cửa hàng đó
+  const storeId = parseId(req.headers['x-store-id']);
+  let permissionsInStore = permissions;
+  if (storeId) {
+    permissionsInStore = [...new Set([...permissions, ...(await loadStorePermissions(req.account.id, storeId))])].sort();
+  }
+  res.json({ data: { account: toDto(req.account), roles, permissions, permissionsInStore } });
 }));
 
 router.post('/change-password', authenticate, wrap(async (req, res) => {

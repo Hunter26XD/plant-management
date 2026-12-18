@@ -28,3 +28,30 @@ const RESOURCE_LABELS = {
   plant: 'Cây cảnh', inventory: 'Kho', consultation: 'Tư vấn', report: 'Báo cáo',
 };
 export const resourceLabel = (r) => RESOURCE_LABELS[r] || r;
+
+export function TextArea({ label, error, name, ...input }) {
+  const id = `f-${name}`;
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <textarea id={id} name={name} rows="3" aria-invalid={!!error} {...input} />
+      {error && <span className="err">{error}</span>}
+    </div>
+  );
+}
+
+export function Select({ label, error, name, options, ...input }) {
+  const id = `f-${name}`;
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} name={name} aria-invalid={!!error} {...input}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {error && <span className="err">{error}</span>}
+    </div>
+  );
+}
+
+export const fmtMoney = (v) => `${new Intl.NumberFormat('vi-VN').format(v ?? 0)} ₫`;
+export const ActiveBadge = ({ active }) => <span className={`badge ${active ? '' : 'locked'}`}>{active ? 'Đang dùng' : 'Ngưng'}</span>;
