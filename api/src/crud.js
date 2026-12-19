@@ -51,11 +51,21 @@ function crudRouter(cfg) {
     return { col: parent.column, val: pid };
   }
 
-  const idOf = (req) => {
-    const id = parseId(req.params.id);
-    if (!id) throw new HttpError(404, 'NOT_FOUND', cfg.notFound);
-    return id;
-  };
+  // Chuẩn hóa context dùng chung cho mọi CRUD handler: scope + các ID trên URL.
+  // Tên tham số có thể truyền dạng 'id' hoặc ':id'.
+  const wrapCrud = (idParams, handler) => wrap(async (req, res) => {
+    const scope = await scopeOf(req);
+    const ids = {};
+
+    for (const rawName of idParams) {
+      const name = rawName.replace(/^:/, '');
+      const id = parseId(req.params[name]);
+      if (!id) throw new HttpError(404, 'NOT_FOUND', cfg.notFound);
+      ids[name] = id;
+    }
+
+    return handler(req, res, { scope, ids });
+  });
 
   async function fetchOne(id, scope) {
     const { rows } = await pool.query(
@@ -72,8 +82,7 @@ function crudRouter(cfg) {
     return e;
   };
 
-  router.get('/', inStore(`${perm}:read`), wrap(async (req, res) => {
-    const scope = await scopeOf(req);
+  router.get('/', inStore(`${perm}:read`), wrapCrud([], async (req, res, { scope }) => {
     const query = parse(listQuery, req.query);
     const where = [`t.${scope.col} = $1`];
     const params = [scope.val];
@@ -98,13 +107,11 @@ function crudRouter(cfg) {
     res.json({ data: rows.map(camelize), meta: { page: query.page, pageSize: query.pageSize, total } });
   }));
 
-  router.get('/:id', inStore(`${perm}:read`), wrap(async (req, res) => {
-    const scope = await scopeOf(req);
-    res.json({ data: await fetchOne(idOf(req), scope) });
+  router.get('/:id', inStore(`${perm}:read`), wrapCrud([':id'], async (req, res, { scope, ids }) => {
+    res.json({ data: await fetchOne(ids.id, scope) });
   }));
 
-  router.post('/', inStore(`${perm}:create`), wrap(async (req, res) => {
-    const scope = await scopeOf(req);
+  router.post('/', inStore(`${perm}:create`), wrapCrud([], async (req, res, { scope }) => {
     const data = parse(createSchema, req.body);
     if (validate) await validate(data, req);
     const keys = Object.keys(data).filter((k) => columns[k]);
@@ -119,9 +126,8 @@ function crudRouter(cfg) {
     res.status(201).json({ data: await fetchOne(id, scope) });
   }));
 
-  router.patch('/:id', inStore(`${perm}:update`), wrap(async (req, res) => {
-    const scope = await scopeOf(req);
-    const id = idOf(req);
+  router.patch('/:id', inStore(`${perm}:update`), wrapCrud([':id'], async (req, res, { scope, ids }) => {
+    const id = ids.id;
     const data = parse(updateSchema, req.body);
     await fetchOne(id, scope);
     if (validate) await validate(data, req);
@@ -135,9 +141,8 @@ function crudRouter(cfg) {
     res.json({ data: await fetchOne(id, scope) });
   }));
 
-  router.delete('/:id', inStore(`${perm}:delete`), wrap(async (req, res) => {
-    const scope = await scopeOf(req);
-    const id = idOf(req);
+  router.delete('/:id', inStore(`${perm}:delete`), wrapCrud([':id'], async (req, res, { scope, ids }) => {
+    const id = ids.id;
     try {
       const { rowCount } = await pool.query(`DELETE FROM ${table} WHERE id = $1 AND ${scope.col} = $2`, [id, scope.val]);
       if (!rowCount) throw new HttpError(404, 'NOT_FOUND', cfg.notFound);

@@ -12,6 +12,7 @@ const { parseId } = require('../ids');
 // Giới hạn đăng nhập sai: 5 lần mỗi 15 phút cho mỗi cặp IP và email (lưu trong bộ nhớ)
 const MAX_FAILS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
+const MAX_TRACKED_KEYS = 5000;
 const fails = new Map();
 const failKey = (req, email) => `${req.ip}|${email}`;
 
@@ -21,13 +22,29 @@ function checkLimit(key) {
     throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Đăng nhập sai quá nhiều lần, hãy thử lại sau 15 phút');
   }
 }
-function addFail(key) {
-  if (fails.size > 5000) { // dọn các mục đã hết hạn để bộ nhớ không phình mãi
-    for (const [k, v] of fails) if (v.resetAt <= Date.now()) fails.delete(k);
+function pruneExpired(now = Date.now()) {
+  for (const [storedKey, entry] of fails) {
+    if (entry.resetAt <= now) fails.delete(storedKey);
   }
+}
+
+function addFail(key) {
+  const now = Date.now();
+  // Dọn entry hết hạn trước mỗi lần ghi để Map không giữ dữ liệu cũ vô thời hạn.
+  pruneExpired(now);
+
   const entry = fails.get(key);
-  if (!entry || entry.resetAt <= Date.now()) fails.set(key, { count: 1, resetAt: Date.now() + WINDOW_MS });
-  else entry.count += 1;
+  if (entry && entry.resetAt > now) {
+    entry.count += 1;
+    return;
+  }
+
+  // Giới hạn cứng số key: IP/email phân tán không thể làm Map tăng vô hạn.
+  if (fails.size >= MAX_TRACKED_KEYS) {
+    const oldestKey = fails.keys().next().value;
+    if (oldestKey !== undefined) fails.delete(oldestKey);
+  }
+  fails.set(key, { count: 1, resetAt: now + WINDOW_MS });
 }
 
 // Dùng để so sánh khi email không tồn tại, tránh lộ thông tin qua thời gian phản hồi
