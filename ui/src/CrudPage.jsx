@@ -109,8 +109,19 @@ export default function CrudPage({ cfg, embedded = false, onChanged }) {
 
   // Tải danh sách lựa chọn (ví dụ danh mục) khi mở form
   useEffect(() => {
-    if (!editing || !cfg.loaders) return;
-    Object.entries(cfg.loaders).forEach(([key, load]) => load().then((list) => setOptions((o) => ({ ...o, [key]: list }))).catch(() => {}));
+    if (!editing || !cfg.loaders) return undefined;
+    let cancelled = false;
+
+    Object.entries(cfg.loaders).forEach(([key, load]) => {
+      Promise.resolve()
+        .then(() => load())
+        .then((list) => {
+          if (!cancelled) setOptions((current) => ({ ...current, [key]: list }));
+        })
+        .catch(() => {});
+    });
+
+    return () => { cancelled = true; };
   }, [editing, cfg, storeId]);
 
   if (!canRead) return embedded ? null : <Denied />;
