@@ -45,7 +45,8 @@ INSERT INTO permissions (code, description) VALUES
   ('accessory:read', 'Xem phụ kiện'),
   ('accessory:create', 'Thêm phụ kiện'),
   ('accessory:update', 'Sửa phụ kiện'),
-  ('accessory:delete', 'Xóa phụ kiện')
+  ('accessory:delete', 'Xóa phụ kiện'),
+  ('inventory:confirm', 'Xác nhận phiếu nhập kho (cộng vào tồn kho)')
 ON CONFLICT (code) DO NOTHING;
 
 -- platform_admin luôn có mọi quyền
@@ -58,6 +59,8 @@ ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM (VALUES
+  ('store_owner', 'inventory:confirm'),
+  ('store_manager', 'inventory:confirm'),
   ('store_owner', 'store:create'),
   ('store_owner', 'store:delete'),
   ('store_owner', 'category:read'),
