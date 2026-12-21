@@ -1,6 +1,8 @@
 // Trang CRUD dùng chung: danh sách (tìm kiếm, lọc, phân trang) + form thêm/sửa + xóa.
 // Mỗi tài nguyên chỉ cần truyền cấu hình cfg (đường dẫn API, cột, ô nhập, bộ lọc).
+// Tùy chọn: readOnly (không sửa, xóa tại chỗ), createTo + createPerm (nút tạo mở trang riêng), rowActions(row).
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import { useAuth } from './auth.jsx';
 import { useStore } from './store.jsx';
@@ -92,6 +94,7 @@ export default function CrudPage({ cfg, embedded = false, onChanged }) {
   const [options, setOptions] = useState({});
 
   const canRead = canStore(`${cfg.perm}:read`);
+  const canCreate = canStore(cfg.createPerm || `${cfg.perm}:create`);
   const ready = !cfg.scoped || !!storeId;
   const Title = embedded ? 'h2' : 'h1';
 
@@ -109,19 +112,8 @@ export default function CrudPage({ cfg, embedded = false, onChanged }) {
 
   // Tải danh sách lựa chọn (ví dụ danh mục) khi mở form
   useEffect(() => {
-    if (!editing || !cfg.loaders) return undefined;
-    let cancelled = false;
-
-    Object.entries(cfg.loaders).forEach(([key, load]) => {
-      Promise.resolve()
-        .then(() => load())
-        .then((list) => {
-          if (!cancelled) setOptions((current) => ({ ...current, [key]: list }));
-        })
-        .catch(() => {});
-    });
-
-    return () => { cancelled = true; };
+    if (!editing || !cfg.loaders) return;
+    Object.entries(cfg.loaders).forEach(([key, load]) => load().then((list) => setOptions((o) => ({ ...o, [key]: list }))).catch(() => {}));
   }, [editing, cfg, storeId]);
 
   if (!canRead) return embedded ? null : <Denied />;
@@ -158,7 +150,9 @@ export default function CrudPage({ cfg, embedded = false, onChanged }) {
     <>
       <div className="bar">
         <Title>{cfg.title}</Title>
-        {canStore(`${cfg.perm}:create`) && <button className="ghost" onClick={() => setEditing('new')}>Thêm {cfg.singular}</button>}
+        {canCreate && (cfg.createTo
+          ? <Link className="btn ghost" to={cfg.createTo}>{cfg.createLabel || `Thêm ${cfg.singular}`}</Link>
+          : !cfg.readOnly && <button className="ghost" onClick={() => setEditing('new')}>Thêm {cfg.singular}</button>)}
       </div>
       {editing && (
         <CrudForm key={editing === 'new' ? 'new' : editing.id} cfg={cfg} row={editing === 'new' ? null : editing}
@@ -187,8 +181,9 @@ export default function CrudPage({ cfg, embedded = false, onChanged }) {
                   <tr key={row.id}>
                     {cfg.columns.map((c) => <td key={c.key}>{c.render ? c.render(row) : row[c.key]}</td>)}
                     <td className="actions">
-                      {canStore(`${cfg.perm}:update`) && <button className="link" onClick={() => setEditing(row)}>Sửa</button>}
-                      {canStore(`${cfg.perm}:delete`) && <button className="link" onClick={() => remove(row)}>Xóa</button>}
+                      {cfg.rowActions?.(row)}
+                      {!cfg.readOnly && canStore(`${cfg.perm}:update`) && <button className="link" onClick={() => setEditing(row)}>Sửa</button>}
+                      {!cfg.readOnly && canStore(`${cfg.perm}:delete`) && <button className="link" onClick={() => remove(row)}>Xóa</button>}
                     </td>
                   </tr>
                 ))}
