@@ -1,10 +1,7 @@
 import { Link } from 'react-router-dom';
 import CrudPage from '../CrudPage.jsx';
 import { fmtMoney } from '../components.jsx';
-
-export const ReceiptStatus = ({ status }) => (
-  <span className={`badge ${status === 'confirmed' ? '' : 'draft'}`}>{status === 'confirmed' ? 'Đã nhập kho' : 'Nháp'}</span>
-);
+import { ReceiptStatus } from '../components/inventory/ReceiptStatus.jsx';
 
 const cfg = {
   title: 'Phiếu nhập kho', singular: 'phiếu nhập', path: '/inventory/receipts', perm: 'inventory', scoped: true,
