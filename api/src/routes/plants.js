@@ -16,6 +16,7 @@ const router = crudRouter({
   uniqueField: 'name',
   uniqueMessage: 'Tên cây đã tồn tại',
   notFound: 'Không tìm thấy cây',
+  inUseMessage: 'Cây có biến thể đã nằm trong phiếu nhập hoặc tồn kho nên không xóa được',
 });
 
 // Biến thể nằm dưới từng cây

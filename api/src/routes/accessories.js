@@ -17,4 +17,5 @@ module.exports = crudRouter({
   uniqueField: 'name',
   uniqueMessage: 'Tên phụ kiện đã tồn tại',
   notFound: 'Không tìm thấy phụ kiện',
+  inUseMessage: 'Phụ kiện đã nằm trong phiếu nhập hoặc tồn kho nên không xóa được',
 });
