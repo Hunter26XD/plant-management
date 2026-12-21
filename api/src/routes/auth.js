@@ -5,12 +5,14 @@ const pool = require('../db');
 const config = require('../config');
 const { HttpError, wrap } = require('../errors');
 const { schemas, parse } = require('../schemas');
-const { toDto, insertAccount, loadPermissions, loadRoles } = require('../lib');
+const { toDto, insertAccount, loadPermissions, loadStorePermissions, loadRoles } = require('../lib');
 const { authenticate } = require('../middleware');
+const { parseId } = require('../ids');
 
 // Giới hạn đăng nhập sai: 5 lần mỗi 15 phút cho mỗi cặp IP và email (lưu trong bộ nhớ)
 const MAX_FAILS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
+const MAX_TRACKED_KEYS = 5000;
 const fails = new Map();
 const failKey = (req, email) => `${req.ip}|${email}`;
 
@@ -20,10 +22,29 @@ function checkLimit(key) {
     throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Đăng nhập sai quá nhiều lần, hãy thử lại sau 15 phút');
   }
 }
+function pruneExpired(now = Date.now()) {
+  for (const [storedKey, entry] of fails) {
+    if (entry.resetAt <= now) fails.delete(storedKey);
+  }
+}
+
 function addFail(key) {
+  const now = Date.now();
+  // Dọn entry hết hạn trước mỗi lần ghi để Map không giữ dữ liệu cũ vô thời hạn.
+  pruneExpired(now);
+
   const entry = fails.get(key);
-  if (!entry || entry.resetAt <= Date.now()) fails.set(key, { count: 1, resetAt: Date.now() + WINDOW_MS });
-  else entry.count += 1;
+  if (entry && entry.resetAt > now) {
+    entry.count += 1;
+    return;
+  }
+
+  // Giới hạn cứng số key: IP/email phân tán không thể làm Map tăng vô hạn.
+  if (fails.size >= MAX_TRACKED_KEYS) {
+    const oldestKey = fails.keys().next().value;
+    if (oldestKey !== undefined) fails.delete(oldestKey);
+  }
+  fails.set(key, { count: 1, resetAt: now + WINDOW_MS });
 }
 
 // Dùng để so sánh khi email không tồn tại, tránh lộ thông tin qua thời gian phản hồi
@@ -53,13 +74,19 @@ router.post('/login', wrap(async (req, res) => {
   }
   fails.delete(key);
 
-  const token = jwt.sign({ sub: row.id }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+  const token = jwt.sign({ sub: row.id }, config.jwtSecret, { algorithm: 'HS256', expiresIn: config.jwtExpiresIn });
   res.json({ data: { token, account: toDto(row) } });
 }));
 
 router.get('/me', authenticate, wrap(async (req, res) => {
   const [roles, permissions] = await Promise.all([loadRoles(req.account.id), loadPermissions(req.account.id)]);
-  res.json({ data: { account: toDto(req.account), roles, permissions } });
+  // Quyền trong cửa hàng đang chọn (header X-Store-Id): quyền nền tảng cộng quyền của vai trò ở cửa hàng đó
+  const storeId = parseId(req.headers['x-store-id']);
+  let permissionsInStore = permissions;
+  if (storeId) {
+    permissionsInStore = [...new Set([...permissions, ...(await loadStorePermissions(req.account.id, storeId))])].sort();
+  }
+  res.json({ data: { account: toDto(req.account), roles, permissions, permissionsInStore } });
 }));
 
 router.post('/change-password', authenticate, wrap(async (req, res) => {

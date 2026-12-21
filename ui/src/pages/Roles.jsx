@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { Denied, Field, FormError } from '../components.jsx';
+import { Denied, Field, FormError, Select } from '../components.jsx';
 import { useFormSubmit, useValues } from '../hooks.js';
 import { useToast } from '../toast.jsx';
 
@@ -27,14 +27,8 @@ function CreateForm() {
       <FormError message={form.formError} />
       <div className="row">
         <Field label="Tên (chữ thường, số, gạch dưới)" name="name" value={values.name} onChange={onChange} error={form.errors.name} />
-        <div className="field">
-          <label htmlFor="f-scope">Phạm vi</label>
-          <select id="f-scope" name="scope" value={values.scope} onChange={onChange}>
-            <option value="store">store (theo cửa hàng)</option>
-            <option value="platform">platform (toàn hệ thống)</option>
-          </select>
-          {form.errors.scope && <span className="err">{form.errors.scope}</span>}
-        </div>
+        <Select label="Phạm vi" name="scope" value={values.scope} onChange={onChange} error={form.errors.scope}
+          options={[{ value: 'store', label: 'store (theo cửa hàng)' }, { value: 'platform', label: 'platform (toàn hệ thống)' }]} />
         <Field label="Mô tả" name="description" value={values.description} onChange={onChange} error={form.errors.description} />
       </div>
       <button type="submit" disabled={form.busy}>Tạo</button>

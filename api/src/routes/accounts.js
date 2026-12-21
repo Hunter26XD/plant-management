@@ -5,6 +5,7 @@ const { HttpError, wrap } = require('../errors');
 const { schemas, parse } = require('../schemas');
 const { toDto, ACCOUNT_COLUMNS, insertAccount, loadRoles } = require('../lib');
 const { authenticate, can } = require('../middleware');
+const { parseId } = require('../ids');
 
 router.use(authenticate);
 
@@ -134,7 +135,10 @@ router.delete('/:id/roles/:roleId', can('role:assign'), wrap(async (req, res) =>
   if (id === req.account.id) {
     throw new HttpError(400, 'VALIDATION_ERROR', 'Không thể gỡ role của chính mình');
   }
-  const store = req.query.storeId ? Number(req.query.storeId) : null;
+  const store = req.query.storeId === undefined ? null : parseId(req.query.storeId);
+  if (req.query.storeId !== undefined && store === null) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Mã cửa hàng không hợp lệ', { storeId: 'Mã cửa hàng không hợp lệ' });
+  }
   const { rowCount } = await pool.query(
     `DELETE FROM account_roles
       WHERE account_id = $1 AND role_id = $2 AND store_id IS NOT DISTINCT FROM $3::bigint`,

@@ -13,7 +13,6 @@ function notFound(req, res) {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy đường dẫn' } });
 }
 
-// eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
   if (err instanceof HttpError) {
     const error = { code: err.code, message: err.message };
@@ -22,6 +21,18 @@ function errorHandler(err, req, res, next) {
   }
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'JSON không hợp lệ' } });
+  }
+  // Lỗi dữ liệu từ PostgreSQL mà code chưa chặn trước: trả lỗi cho người gọi chứ không phải 500
+  if (typeof err.code === 'string') {
+    if (/^22/.test(err.code) || ['23502', '23514'].includes(err.code)) {
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ' } });
+    }
+    if (err.code === '23505') {
+      return res.status(409).json({ error: { code: 'CONFLICT', message: 'Dữ liệu đã tồn tại' } });
+    }
+    if (err.code === '23503') {
+      return res.status(409).json({ error: { code: 'CONFLICT', message: 'Dữ liệu đang liên kết với bản ghi khác' } });
+    }
   }
   console.error(err);
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Lỗi hệ thống' } });

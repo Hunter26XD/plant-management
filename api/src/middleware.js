@@ -2,7 +2,8 @@ const jwt = require('jsonwebtoken');
 const pool = require('./db');
 const config = require('./config');
 const { HttpError } = require('./errors');
-const { ACCOUNT_COLUMNS, loadPermissions } = require('./lib');
+const { parseId } = require('./ids');
+const { ACCOUNT_COLUMNS, loadPermissions, loadStorePermissions } = require('./lib');
 
 async function authenticate(req, res, next) {
   try {
@@ -12,7 +13,7 @@ async function authenticate(req, res, next) {
     }
     let payload;
     try {
-      payload = jwt.verify(token, config.jwtSecret);
+      payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
     } catch {
       throw new HttpError(401, 'UNAUTHENTICATED', 'Token không hợp lệ hoặc đã hết hạn');
     }
@@ -46,4 +47,43 @@ const can = (...codes) => async (req, res, next) => {
   }
 };
 
-module.exports = { authenticate, can };
+// Phân quyền theo cửa hàng. Quyền hiệu lực trong một cửa hàng = quyền cấp nền tảng + quyền của các
+// vai trò gán ở cửa hàng đó (hoặc ở cửa hàng chính nếu đó là chi nhánh).
+// Cửa hàng đang tạm ngưng thì chỉ quyền cấp nền tảng còn tác dụng.
+function storeGuard(codes, getRaw, source) {
+  return async (req, res, next) => {
+    try {
+      const id = parseId(getRaw(req));
+      if (!id) {
+        throw source === 'header'
+          ? new HttpError(400, 'VALIDATION_ERROR', 'Thiếu hoặc sai header X-Store-Id (mã cửa hàng đang làm việc)', {
+              storeId: 'Hãy chọn cửa hàng đang làm việc',
+            })
+          : new HttpError(404, 'NOT_FOUND', 'Không tìm thấy cửa hàng');
+      }
+      const platform = (req.permissions ??= await loadPermissions(req.account.id));
+      const own = await loadStorePermissions(req.account.id, id);
+      const perms = [...new Set([...platform, ...own])];
+      if (!codes.some((c) => perms.includes(c))) {
+        throw new HttpError(403, 'FORBIDDEN', 'Bạn không có quyền thực hiện thao tác này');
+      }
+      const { rows } = await pool.query('SELECT id, name, parent_id, status FROM stores WHERE id = $1', [id]);
+      if (!rows[0]) throw new HttpError(404, 'NOT_FOUND', 'Không tìm thấy cửa hàng');
+      if (rows[0].status !== 'active' && !codes.some((c) => platform.includes(c))) {
+        throw new HttpError(403, 'STORE_SUSPENDED', 'Cửa hàng đang tạm ngưng hoạt động');
+      }
+      req.store = rows[0];
+      req.storePermissions = perms;
+      next();
+    } catch (e) {
+      next(e);
+    }
+  };
+}
+
+// inStore: cửa hàng lấy từ header X-Store-Id (dữ liệu thuộc cửa hàng: danh mục, cây, phụ kiện)
+const inStore = (...codes) => storeGuard(codes, (req) => req.headers['x-store-id'], 'header');
+// onStoreParam: cửa hàng lấy từ :id trên đường dẫn (quản lý chính cửa hàng đó)
+const onStoreParam = (...codes) => storeGuard(codes, (req) => req.params.id, 'param');
+
+module.exports = { authenticate, can, inStore, onStoreParam };

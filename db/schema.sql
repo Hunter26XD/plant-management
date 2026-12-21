@@ -17,9 +17,14 @@ CREATE TABLE stores (
   id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name       VARCHAR(150) NOT NULL,
   address    TEXT,
+  phone      VARCHAR(30),
+  -- Chi nhánh là một cửa hàng có parent_id trỏ tới cửa hàng chính (chỉ một cấp)
+  parent_id  BIGINT REFERENCES stores(id) ON DELETE RESTRICT,
   status     VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT stores_parent_not_self CHECK (parent_id IS NULL OR parent_id <> id)
 );
+CREATE INDEX stores_parent_idx ON stores (parent_id);
 
 CREATE TABLE roles (
   id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -76,6 +81,74 @@ END $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER accounts_set_updated_at
   BEFORE UPDATE ON accounts
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TABLE categories (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  store_id    BIGINT NOT NULL REFERENCES stores(id) ON DELETE RESTRICT,
+  name        VARCHAR(100) NOT NULL,
+  description TEXT,
+  active      BOOLEAN NOT NULL DEFAULT true,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX categories_store_name_uq ON categories (store_id, lower(name));
+
+CREATE TABLE plants (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  store_id    BIGINT NOT NULL REFERENCES stores(id) ON DELETE RESTRICT,
+  category_id BIGINT REFERENCES categories(id) ON DELETE RESTRICT,
+  name        VARCHAR(150) NOT NULL,
+  description TEXT,
+  active      BOOLEAN NOT NULL DEFAULT true,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX plants_store_name_uq ON plants (store_id, lower(name));
+CREATE INDEX plants_category_idx ON plants (category_id);
+
+-- Biến thể của cây: cùng một cây nhưng khác kích thước, loại chậu, giá
+CREATE TABLE plant_variants (
+  id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  plant_id   BIGINT NOT NULL REFERENCES plants(id) ON DELETE CASCADE,
+  sku        VARCHAR(50) NOT NULL,
+  name       VARCHAR(100) NOT NULL,
+  price      BIGINT NOT NULL DEFAULT 0 CHECK (price >= 0),
+  active     BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX plant_variants_plant_sku_uq ON plant_variants (plant_id, lower(sku));
+
+CREATE TABLE accessories (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  store_id    BIGINT NOT NULL REFERENCES stores(id) ON DELETE RESTRICT,
+  category_id BIGINT REFERENCES categories(id) ON DELETE RESTRICT,
+  name        VARCHAR(150) NOT NULL,
+  description TEXT,
+  price       BIGINT NOT NULL DEFAULT 0 CHECK (price >= 0),
+  unit        VARCHAR(20) NOT NULL DEFAULT 'cái',
+  active      BOOLEAN NOT NULL DEFAULT true,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX accessories_store_name_uq ON accessories (store_id, lower(name));
+CREATE INDEX accessories_category_idx ON accessories (category_id);
+
+CREATE TRIGGER categories_set_updated_at
+  BEFORE UPDATE ON categories
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER plants_set_updated_at
+  BEFORE UPDATE ON plants
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER plant_variants_set_updated_at
+  BEFORE UPDATE ON plant_variants
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER accessories_set_updated_at
+  BEFORE UPDATE ON accessories
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 COMMIT;

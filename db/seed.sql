@@ -36,7 +36,16 @@ INSERT INTO permissions (code, description) VALUES
   ('consultation:read', 'Xem phiếu tư vấn'),
   ('consultation:create', 'Tạo phiếu tư vấn'),
   ('consultation:update', 'Sửa phiếu tư vấn'),
-  ('report:read', 'Xem báo cáo')
+  ('report:read', 'Xem báo cáo'),
+  ('store:delete', 'Xóa cửa hàng hoặc chi nhánh'),
+  ('category:read', 'Xem danh mục'),
+  ('category:create', 'Tạo danh mục'),
+  ('category:update', 'Sửa danh mục'),
+  ('category:delete', 'Xóa danh mục'),
+  ('accessory:read', 'Xem phụ kiện'),
+  ('accessory:create', 'Thêm phụ kiện'),
+  ('accessory:update', 'Sửa phụ kiện'),
+  ('accessory:delete', 'Xóa phụ kiện')
 ON CONFLICT (code) DO NOTHING;
 
 -- platform_admin luôn có mọi quyền
@@ -49,6 +58,30 @@ ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM (VALUES
+  ('store_owner', 'store:create'),
+  ('store_owner', 'store:delete'),
+  ('store_owner', 'category:read'),
+  ('store_owner', 'category:create'),
+  ('store_owner', 'category:update'),
+  ('store_owner', 'category:delete'),
+  ('store_owner', 'accessory:read'),
+  ('store_owner', 'accessory:create'),
+  ('store_owner', 'accessory:update'),
+  ('store_owner', 'accessory:delete'),
+  ('store_manager', 'category:read'),
+  ('store_manager', 'category:create'),
+  ('store_manager', 'category:update'),
+  ('store_manager', 'category:delete'),
+  ('store_manager', 'accessory:read'),
+  ('store_manager', 'accessory:create'),
+  ('store_manager', 'accessory:update'),
+  ('store_manager', 'accessory:delete'),
+  ('sales_staff', 'store:read'),
+  ('sales_staff', 'category:read'),
+  ('sales_staff', 'accessory:read'),
+  ('warehouse_staff', 'store:read'),
+  ('warehouse_staff', 'category:read'),
+  ('warehouse_staff', 'accessory:read'),
   ('store_owner', 'profile:read'),
   ('store_owner', 'profile:update'),
   ('store_owner', 'store:read'),
