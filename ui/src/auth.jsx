@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, clearToken, getToken, setToken, setUnauthorizedHandler } from './api.js';
 
 const AuthContext = createContext(null);
@@ -14,9 +14,13 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
+  // /auth/me có thể bị gọi liền nhau (đăng nhập, rồi đổi cửa hàng). Chỉ nhận kết quả của lần gọi MỚI NHẤT,
+  // tránh việc phản hồi cũ về muộn rồi ghi đè quyền mới.
+  const latestMe = useRef(0);
   const loadMe = useCallback(async () => {
+    const seq = ++latestMe.current;
     const { data } = await api('/auth/me');
-    setMe(data);
+    if (seq === latestMe.current) setMe(data);
     return data;
   }, []);
 

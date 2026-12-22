@@ -112,11 +112,12 @@ router.delete('/:id', onStoreParam('store:delete'), wrap(async (req, res) => {
             (SELECT count(*)::int FROM categories WHERE store_id = $1) AS categories,
             (SELECT count(*)::int FROM plants WHERE store_id = $1) AS plants,
             (SELECT count(*)::int FROM accessories WHERE store_id = $1) AS accessories,
+            (SELECT count(*)::int FROM stock_receipts WHERE store_id = $1) AS receipts,
             (SELECT count(*)::int FROM account_roles WHERE store_id = $1) AS staff`, [id]);
   const c = rows[0];
   const parts = [
     c.branches && `${c.branches} chi nhánh`, c.categories && `${c.categories} danh mục`, c.plants && `${c.plants} cây`,
-    c.accessories && `${c.accessories} phụ kiện`, c.staff && `${c.staff} phân quyền nhân sự`,
+    c.accessories && `${c.accessories} phụ kiện`, c.receipts && `${c.receipts} phiếu nhập kho`, c.staff && `${c.staff} phân quyền nhân sự`,
   ].filter(Boolean);
   if (parts.length) {
     throw new HttpError(409, 'STORE_IN_USE', `Cửa hàng còn ${parts.join(', ')}, hãy xóa hoặc gỡ chúng trước`);

@@ -12,4 +12,5 @@ module.exports = crudRouter({
   uniqueField: 'sku',
   uniqueMessage: 'Mã SKU đã tồn tại trong cây này',
   notFound: 'Không tìm thấy biến thể',
+  inUseMessage: 'Biến thể đã nằm trong phiếu nhập hoặc tồn kho nên không xóa được',
 });
