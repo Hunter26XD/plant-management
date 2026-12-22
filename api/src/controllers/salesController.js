@@ -1,6 +1,7 @@
 const service = require('../services/salesService');
+const sessionService = require('../services/posSessionService');
 const { parse } = require('../schemas');
-const { checkoutSchema, salesQuerySchema } = require('../validators/salesValidator');
+const { updateSessionSchema, checkoutSchema, resetSessionSchema, salesQuerySchema } = require('../validators/salesValidator');
 
 async function getItems(req, res) {
   const query = parse(salesQuerySchema, req.query);
@@ -8,10 +9,23 @@ async function getItems(req, res) {
   res.json({ data });
 }
 
+async function getSession(req, res) {
+  res.json({ data: await sessionService.get(req.store, req.account) });
+}
+
+async function updateSession(req, res) {
+  const body = parse(updateSessionSchema, req.body);
+  res.json({ data: await sessionService.update(req.store, req.account, body) });
+}
+
 async function checkout(req, res) {
   const body = parse(checkoutSchema, req.body);
-  const data = await service.checkout({ body, store: req.store, account: req.account });
-  res.status(201).json({ data });
+  res.status(201).json({ data: await sessionService.checkout(req.store, req.account, body) });
+}
+
+async function resetSession(req, res) {
+  const body = parse(resetSessionSchema, req.body);
+  res.json({ data: await sessionService.reset(req.store, req.account, body) });
 }
 
 async function getOrders(req, res) {
@@ -23,4 +37,4 @@ async function cancelOrder(req, res, { ids }) {
   res.json({ data });
 }
 
-module.exports = { getItems, getOrders, checkout, cancelOrder };
+module.exports = { getItems, getSession, updateSession, resetSession, getOrders, checkout, cancelOrder };

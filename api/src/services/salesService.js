@@ -35,58 +35,50 @@ async function replay(db, store, body) {
   return { ...camelize(order), totalAmount: String(order.total_amount), items };
 }
 
-async function checkout({ body, store, account }) {
-  const keys = new Set();
-  for (const item of body.items) {
-    const key = `${item.itemType}:${item.itemId}`;
-    if (keys.has(key)) throw new HttpError(400, 'VALIDATION_ERROR', 'Sản phẩm bị lặp trong giỏ hàng', { items: 'Không thêm trùng mặt hàng; hãy tăng số lượng của dòng hiện có' });
-    keys.add(key);
+// Chạy trong transaction của người gọi.
+async function createSale(db, { body, store, account }) {
+  // Các request cùng khóa phải xếp hàng, request sau sẽ thấy đơn của request trước.
+  await repository.lockRequest(db, store.id, body.idempotencyKey);
+  const existing = await replay(db, store, body);
+  if (existing) return existing;
+
+  // Khóa theo thứ tự cố định để giảm nguy cơ deadlock khi nhiều đơn chứa cùng mặt hàng.
+  const sorted = [...body.items].sort(lockOrder);
+  const locked = new Map();
+  for (const requested of sorted) {
+    const product = await repository.findItem(db, catalogStoreIds(store), store.id,
+      requested.itemType, requested.itemId, true);
+    if (!product) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Một mặt hàng không còn tồn tại hoặc không thuộc cửa hàng này');
+    const stock = BigInt(product.stock);
+    if (stock < BigInt(requested.quantity)) {
+      throw new HttpError(409, 'INSUFFICIENT_STOCK', `Không đủ tồn kho cho ${product.name}`, {
+        itemId: requested.itemId, available: stock.toString(), requested: requested.quantity,
+      });
+    }
+    const unitPrice = BigInt(product.price);
+    locked.set(`${requested.itemType}:${requested.itemId}`, {
+      itemType: requested.itemType, itemId: requested.itemId,
+      name: product.name, sku: product.sku,
+      quantity: requested.quantity, unitPrice: unitPrice.toString(),
+      lineTotal: (unitPrice * BigInt(requested.quantity)).toString(),
+    });
   }
 
-  return transaction(async (db) => {
-      // Các request cùng khóa phải xếp hàng, request sau sẽ thấy đơn của request trước.
-      await repository.lockRequest(db, store.id, body.idempotencyKey);
-      const existing = await replay(db, store, body);
-      if (existing) return existing;
-
-      // Khóa theo thứ tự cố định để giảm nguy cơ deadlock khi nhiều đơn chứa cùng mặt hàng.
-      const sorted = [...body.items].sort(lockOrder);
-      const locked = new Map();
-      for (const requested of sorted) {
-        const product = await repository.findItem(db, catalogStoreIds(store), store.id,
-          requested.itemType, requested.itemId, true);
-        if (!product) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Một mặt hàng không còn tồn tại hoặc không thuộc cửa hàng này');
-        const stock = BigInt(product.stock);
-        if (stock < BigInt(requested.quantity)) {
-          throw new HttpError(409, 'INSUFFICIENT_STOCK', `Không đủ tồn kho cho ${product.name}`, {
-            itemId: requested.itemId, available: stock.toString(), requested: requested.quantity,
-          });
-        }
-        const unitPrice = BigInt(product.price);
-        locked.set(`${requested.itemType}:${requested.itemId}`, {
-          itemType: requested.itemType, itemId: requested.itemId,
-          name: product.name, sku: product.sku,
-          quantity: requested.quantity, unitPrice: unitPrice.toString(),
-          lineTotal: (unitPrice * BigInt(requested.quantity)).toString(),
-        });
-      }
-
-      const items = body.items.map((item) => locked.get(`${item.itemType}:${item.itemId}`));
-      const totalAmount = items.reduce((sum, item) => sum + BigInt(item.lineTotal), 0n).toString();
-      const order = await repository.createOrder(db, {
-        storeId: store.id, idempotencyKey: body.idempotencyKey,
-        paymentMethod: body.paymentMethod, totalAmount, accountId: account.id,
-      });
-      await repository.insertOrderItems(db, order.id, items);
-      for (const item of sorted) {
-        const updated = await repository.decreaseStock(db, store.id, item);
-        if (!updated) throw new HttpError(409, 'INSUFFICIENT_STOCK', 'Tồn kho đã thay đổi, vui lòng tải lại giỏ hàng');
-      }
-      return { ...camelize(order), totalAmount, items: items.map((item) => ({
-        itemType: item.itemType, itemId: item.itemId, name: item.name,
-        sku: item.sku, quantity: item.quantity, unitPrice: item.unitPrice, lineTotal: item.lineTotal,
-      })) };
+  const items = body.items.map((item) => locked.get(`${item.itemType}:${item.itemId}`));
+  const totalAmount = items.reduce((sum, item) => sum + BigInt(item.lineTotal), 0n).toString();
+  const order = await repository.createOrder(db, {
+    storeId: store.id, idempotencyKey: body.idempotencyKey,
+    paymentMethod: body.paymentMethod, totalAmount, accountId: account.id,
   });
+  await repository.insertOrderItems(db, order.id, items);
+  for (const item of sorted) {
+    const updated = await repository.decreaseStock(db, store.id, item);
+    if (!updated) throw new HttpError(409, 'INSUFFICIENT_STOCK', 'Tồn kho đã thay đổi, vui lòng tải lại giỏ hàng');
+  }
+  return { ...camelize(order), totalAmount, items: items.map((item) => ({
+    itemType: item.itemType, itemId: item.itemId, name: item.name,
+    sku: item.sku, quantity: item.quantity, unitPrice: item.unitPrice, lineTotal: item.lineTotal,
+  })) };
 }
 
 async function cancelOrder({ id, store, account }) {
@@ -102,4 +94,4 @@ async function cancelOrder({ id, store, account }) {
   });
 }
 
-module.exports = { getItems, getOrders, checkout, cancelOrder };
+module.exports = { catalogStoreIds, getItems, getOrders, createSale, cancelOrder };
