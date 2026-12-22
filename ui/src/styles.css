@@ -62,3 +62,24 @@ a.btn.ghost { background:#fff; color:var(--accent); }
 .pick small { color:var(--muted); }
 .line-input { width:110px; margin:0; padding:5px 8px; }
 .totals { display:flex; justify-content:flex-end; gap:24px; margin-top:12px; font-weight:600; }
+
+/* Retail POS */
+.pos-page > .bar { align-items:flex-start; }
+.pos-page > .bar p { margin:0; }
+.pos-layout { display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(320px, .9fr); gap:16px; align-items:start; }
+.pos-products { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; }
+.pos-product { margin:0; min-height:150px; display:flex; flex-direction:column; justify-content:space-between; gap:14px; padding:14px; }
+.pos-product-bottom { display:flex; justify-content:space-between; align-items:flex-end; gap:8px; }
+.pos-cart { position:sticky; top:12px; margin:0; }
+.pos-cart-line { display:grid; grid-template-columns:minmax(0,1fr) 72px auto auto; gap:8px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+.pos-cart-name { min-width:0; display:flex; flex-direction:column; }
+.pos-cart-name strong { overflow-wrap:anywhere; }
+.pos-cart-name small { color:var(--muted); }
+.pos-total { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:16px 0; font-size:18px; }
+.pos-checkout { width:100%; margin-bottom:8px; }
+@media (max-width: 760px) {
+  .pos-layout { grid-template-columns:1fr; }
+  .pos-cart { position:static; }
+  .pos-cart-line { grid-template-columns:minmax(0,1fr) 64px auto; }
+  .pos-cart-line button { grid-column:3; }
+}
