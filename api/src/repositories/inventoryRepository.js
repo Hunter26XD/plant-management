@@ -208,6 +208,7 @@ async function increaseVariantStock(db, storeId, receiptId) {
      SELECT $1, variant_id, quantity
        FROM stock_receipt_items
       WHERE receipt_id = $2 AND variant_id IS NOT NULL
+      ORDER BY variant_id
      ON CONFLICT (store_id, variant_id) WHERE variant_id IS NOT NULL
      DO UPDATE SET quantity = stock_levels.quantity + EXCLUDED.quantity,
                    updated_at = now()`,
@@ -221,6 +222,7 @@ async function increaseAccessoryStock(db, storeId, receiptId) {
      SELECT $1, accessory_id, quantity
        FROM stock_receipt_items
       WHERE receipt_id = $2 AND accessory_id IS NOT NULL
+      ORDER BY accessory_id
      ON CONFLICT (store_id, accessory_id) WHERE accessory_id IS NOT NULL
      DO UPDATE SET quantity = stock_levels.quantity + EXCLUDED.quantity,
                    updated_at = now()`,
