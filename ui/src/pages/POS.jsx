@@ -2,14 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ProductPicker from '../components/pos/ProductPicker.jsx';
 import CartPanel from '../components/pos/CartPanel.jsx';
 import OrderList from '../components/pos/OrderList.jsx';
-import { getSalesItems, checkoutSale } from '../services/salesApi.js';
+import { getSalesItems, checkoutSale, getPosSession, savePosSession, resetPosSession } from '../services/salesApi.js';
 import { fmtMoney } from '../components.jsx';
 import { useToast } from '../toast.jsx';
 import { useStore } from '../store.jsx';
 
 const keyOf = (item) => `${item.itemType}:${item.itemId}`;
-
-const newKey = () => globalThis.crypto?.randomUUID?.() || `pos-${Date.now()}-${Math.random()}`;
 
 export default function POS() {
   const toast = useToast();
@@ -22,16 +20,52 @@ export default function POS() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [lastOrder, setLastOrder] = useState(null);
-  // Giữ nguyên khóa qua lần thử lại nếu request mất kết nối sau khi server đã xử lý.
-  const idempotencyKey = useRef(newKey());
+  // Giỏ và idempotency key nằm ở server; trang chỉ giữ sessionId và version.
+  const session = useRef(null);
+  const queue = useRef(Promise.resolve()); // gửi các thay đổi giỏ lần lượt
+  const [ready, setReady] = useState(false);
   const [version, setVersion] = useState(0); // tăng để tải lại danh sách đơn
 
-  // Giỏ hoặc phương thức thanh toán đổi thì đó là yêu cầu mới.
-  const cartSignature = cart.map((item) => `${keyOf(item)}:${item.quantity}`).join('|');
-  useEffect(() => { idempotencyKey.current = newKey(); }, [cartSignature, paymentMethod]);
   const request = useRef(0); // chỉ nhận kết quả của lần tải mới nhất
   // Đổi cửa hàng thì bỏ giỏ của cửa hàng cũ.
-  useEffect(() => { setCart([]); setCatalog([]); setLoading(true); setLastOrder(null); setError(''); }, [storeId]);
+  const show = (data) => {
+    session.current = data;
+    setCart(data.items);
+    setPaymentMethod(data.paymentMethod);
+  };
+
+  // Tải phiên từ server: lúc mở trang, reload, đổi cửa hàng hoặc khi giỏ bị lệch.
+  const restore = useCallback(async () => {
+    let { data } = await getPosSession();
+    if (data.status === 'completed') {
+      if (data.order.status === 'completed') setLastOrder(data.order);
+      ({ data } = await resetPosSession(data.sessionId));
+    }
+    show(data);
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    session.current = null;
+    setReady(false); setCart([]); setCatalog([]); setLoading(true); setLastOrder(null); setError('');
+    queue.current = queue.current.then(restore).catch((e) => setError(e.message));
+  }, [storeId, restore]);
+
+  const save = (items, method) => {
+    const target = session.current?.sessionId;
+    queue.current = queue.current.then(async () => {
+      if (!target || session.current?.sessionId !== target) return;
+      const { data } = await savePosSession({
+        sessionId: target, version: session.current.version, paymentMethod: method,
+        items: items.map(({ itemType, itemId, quantity }) => ({ itemType, itemId, quantity: quantity || 1 })),
+      });
+      session.current = data;
+    }).catch(async (e) => {
+      session.current = null; // bỏ các lần lưu đang chờ, lấy lại giỏ từ server
+      await restore().catch(() => setReady(false));
+      setError(e.message);
+    });
+  };
 
   const loadCatalog = useCallback(async () => {
     const id = ++request.current;
@@ -58,43 +92,48 @@ export default function POS() {
     return () => { clearTimeout(timer); request.current += 1; };
   }, [loadCatalog]);
 
+  const locked = busy || !ready;
+  const updateCart = (items) => { setCart(items); save(items, paymentMethod); };
+
   const addItem = (product) => {
-    if (busy) return; // không đổi giỏ khi đang thanh toán
+    if (locked) return;
     setLastOrder(null);
-    setCart((current) => {
-      const found = current.find((item) => keyOf(item) === keyOf(product));
-      if (found) return current.map((item) => item === found
-        ? { ...item, quantity: Math.min(Number(item.stock), item.quantity + 1) } : item);
-      return [...current, { ...product, quantity: 1 }];
-    });
+    const found = cart.find((item) => keyOf(item) === keyOf(product));
+    updateCart(found
+      ? cart.map((item) => item === found ? { ...item, quantity: Math.min(Number(item.stock), Number(item.quantity) + 1) } : item)
+      : [...cart, { ...product, quantity: 1 }]);
   };
 
   const changeQuantity = (product, raw) => {
     const quantity = raw === '' ? '' : Number(raw); // cho phép xóa ô để gõ số mới
-    if (quantity !== '' && (!Number.isInteger(quantity) || quantity < 1)) return;
-    setCart((current) => current.map((item) => keyOf(item) === keyOf(product)
-      ? { ...item, quantity: quantity === '' ? '' : Math.min(Number(item.stock), quantity) } : item));
+    if (locked || (quantity !== '' && (!Number.isInteger(quantity) || quantity < 1))) return;
+    const items = cart.map((item) => keyOf(item) === keyOf(product)
+      ? { ...item, quantity: quantity === '' ? '' : Math.min(Number(item.stock), quantity) } : item);
+    if (quantity === '') setCart(items);
+    else updateCart(items);
   };
 
-  const removeItem = (product) => setCart((current) => current.filter((item) => keyOf(item) !== keyOf(product)));
+  const removeItem = (product) => { if (!locked) updateCart(cart.filter((item) => keyOf(item) !== keyOf(product))); };
+  const changePayment = (method) => { if (!locked) { setPaymentMethod(method); save(cart, method); } };
   const total = useMemo(() => cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0), [cart]);
 
   const handleCheckout = async () => {
     setBusy(true);
     setError('');
     try {
-      const { data } = await checkoutSale({
-        idempotencyKey: idempotencyKey.current,
-        paymentMethod,
-        items: cart.map(({ itemType, itemId, quantity }) => ({ itemType, itemId, quantity })),
-      });
+      await queue.current; // chờ giỏ lưu xong
+      if (!session.current) return;
+      const { sessionId, version: cartVersion } = session.current;
+      const { data } = await checkoutSale({ sessionId, version: cartVersion });
+      await restore();
       setLastOrder(data);
-      setCart([]);
       setVersion((v) => v + 1);
       toast(`Thanh toán thành công: ${data.code}`);
       await loadCatalog();
     } catch (e) {
+      await restore().catch(() => {});
       setError(e.message);
+      setVersion((v) => v + 1);
       if (e.code === 'INSUFFICIENT_STOCK') await loadCatalog();
     } finally {
       setBusy(false);
@@ -119,10 +158,10 @@ export default function POS() {
           <ProductPicker items={catalog} onAdd={addItem} loading={loading} />
         </section>
         <CartPanel items={cart} onQuantity={changeQuantity} onRemove={removeItem}
-          paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
-          total={total} onCheckout={handleCheckout} busy={busy} />
+          paymentMethod={paymentMethod} setPaymentMethod={changePayment}
+          total={total} onCheckout={handleCheckout} busy={locked} />
       </div>
-      <OrderList key={storeId} version={version} onCancelled={() => { idempotencyKey.current = newKey(); setLastOrder(null); loadCatalog(); }} />
+      <OrderList key={storeId} version={version} onCancelled={() => { setLastOrder(null); loadCatalog(); }} />
     </div>
   );
 }
