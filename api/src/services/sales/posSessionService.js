@@ -1,9 +1,10 @@
 const { randomUUID } = require('crypto');
-const { HttpError } = require('../errors');
-const repository = require('../repositories/salesRepository');
-const sessions = require('../repositories/posSessionStore');
-const sales = require('./salesService');
-const { transaction } = require('../utils/transaction');
+const { HttpError } = require('../../errors');
+const repository = require('../../repositories/salesRepository');
+const sessions = require('../../repositories/posSessionStore');
+const { createSale } = require('./checkoutService');
+const { catalogStoreIds, itemKey } = require('./common');
+const { transaction } = require('../../utils/transaction');
 
 // Redis chỉ giữ giỏ hàng và khóa. Phiên đã thanh toán hay chưa do PostgreSQL quyết định.
 // Mỗi thao tác trên phiên của một nhân viên phải xếp hàng bằng advisory lock.
@@ -46,10 +47,10 @@ const update = (store, account, input) => withSession(store, account, async (db,
   const seen = new Set();
   const items = [];
   for (const { itemType, itemId, quantity } of input.items) {
-    const key = `${itemType}:${itemId}`;
+    const key = itemKey({ itemType, itemId });
     if (seen.has(key)) throw new HttpError(400, 'VALIDATION_ERROR', 'Sản phẩm bị lặp trong giỏ hàng');
     seen.add(key);
-    const product = await repository.findItem(db, sales.catalogStoreIds(store), store.id, itemType, itemId);
+    const product = await repository.findItem(db, catalogStoreIds(store), store.id, itemType, itemId);
     if (!product) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Một mặt hàng không còn bán tại cửa hàng này');
     items.push({ itemType, itemId, quantity, name: product.name, sku: product.sku,
       price: String(product.price), stock: String(product.stock) });
@@ -67,7 +68,7 @@ const checkout = (store, account, input) => withSession(store, account, async (d
   }
   assertCurrent(session, input);
   if (!session.items.length) throw new HttpError(400, 'VALIDATION_ERROR', 'Giỏ hàng đang trống');
-  return sales.createSale(db, { store, account, body: session });
+  return createSale(db, { store, account, body: session });
 });
 
 // Bỏ giỏ hiện tại hoặc bắt đầu đơn mới. Tab cũ gửi sessionId cũ sẽ không xóa nhầm phiên mới.

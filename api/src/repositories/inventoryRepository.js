@@ -14,7 +14,8 @@ async function findCatalogVariants(ids, storeIds, db = pool) {
        FROM plant_variants v
        JOIN plants p ON p.id = v.plant_id
       WHERE v.id = ANY($1::bigint[])
-        AND p.store_id = ANY($2::bigint[])`,
+        AND p.store_id = ANY($2::bigint[])
+      FOR SHARE OF v, p`,
     [ids, storeIds]
   );
   return rows.map((row) => row.id);
@@ -26,7 +27,8 @@ async function findCatalogAccessories(ids, storeIds, db = pool) {
     `SELECT id
        FROM accessories
       WHERE id = ANY($1::bigint[])
-        AND store_id = ANY($2::bigint[])`,
+        AND store_id = ANY($2::bigint[])
+      FOR SHARE`,
     [ids, storeIds]
   );
   return rows.map((row) => row.id);
@@ -125,7 +127,7 @@ async function findReceipt(id, storeId, db = pool, lock = false) {
        LEFT JOIN accounts cu ON cu.id = r.created_by
        LEFT JOIN accounts ku ON ku.id = r.confirmed_by
       WHERE r.id = $1 AND r.store_id = $2
-      ${lock ? 'FOR UPDATE OF r' : ''}`,
+      ${lock === 'share' ? 'FOR SHARE OF r' : lock ? 'FOR UPDATE OF r' : ''}`,
     [id, storeId]
   );
   return rows[0] || null;
