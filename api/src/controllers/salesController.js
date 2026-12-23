@@ -1,11 +1,12 @@
-const service = require('../services/salesService');
-const sessionService = require('../services/posSessionService');
+const catalog = require('../services/sales/catalogService');
+const orders = require('../services/sales/orderService');
+const sessionService = require('../services/sales/posSessionService');
 const { parse } = require('../schemas');
 const { updateSessionSchema, checkoutSchema, resetSessionSchema, salesQuerySchema } = require('../validators/salesValidator');
 
 async function getItems(req, res) {
   const query = parse(salesQuerySchema, req.query);
-  const data = await service.getItems(req.store, query);
+  const data = await catalog.getItems(req.store, query);
   res.json({ data });
 }
 
@@ -29,11 +30,11 @@ async function resetSession(req, res) {
 }
 
 async function getOrders(req, res) {
-  res.json({ data: await service.getOrders(req.store) });
+  res.json({ data: await orders.getOrders(req.store) });
 }
 
 async function cancelOrder(req, res, { ids }) {
-  const data = await service.cancelOrder({ id: ids.id, store: req.store, account: req.account });
+  const data = await orders.cancelOrder({ id: ids.id, store: req.store, account: req.account });
   res.json({ data });
 }
 
