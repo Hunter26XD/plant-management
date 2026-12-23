@@ -6,10 +6,9 @@ const { assertCanModify } = require('./receiptRules');
 const { validateItems } = require('./receiptItemsValidator');
 
 async function createReceipt({ body, store, account }) {
-  await validateItems(body.items, store);
-
   try {
-    const receipt = await transaction(async (db) => {
+    return await transaction(async (db) => {
+      await validateItems(body.items, store, db);
       const receiptId = await repository.createReceipt(db, {
         storeId: store.id,
         code: body.code,
@@ -18,9 +17,8 @@ async function createReceipt({ body, store, account }) {
         accountId: account.id,
       });
       await repository.insertReceiptItems(db, receiptId, body.items);
-      return getReceiptOrThrow(receiptId, store.id, db);
+      return buildReceiptDto(await getReceiptOrThrow(receiptId, store.id, db), db);
     });
-    return buildReceiptDto(receipt);
   } catch (error) {
     if (error.code === '23505') {
       throw new HttpError(409, 'CONFLICT', 'Mã phiếu đã tồn tại', {
@@ -32,11 +30,10 @@ async function createReceipt({ body, store, account }) {
 }
 
 async function updateReceipt({ id, body, store, account, storePermissions }) {
-  if (body.items) await validateItems(body.items, store);
-
-  const receipt = await transaction(async (db) => {
+  return transaction(async (db) => {
     const current = await getReceiptOrThrow(id, store.id, db, true);
     assertCanModify(account, storePermissions, current);
+    if (body.items) await validateItems(body.items, store, db);
 
     await repository.updateReceiptDetails(db, current.id, body);
     if (body.items) {
@@ -44,10 +41,9 @@ async function updateReceipt({ id, body, store, account, storePermissions }) {
       await repository.insertReceiptItems(db, current.id, body.items);
     }
 
-    return getReceiptOrThrow(current.id, store.id, db);
+    // Dựng kết quả khi phiếu còn bị khóa để không lẫn dữ liệu của request khác.
+    return buildReceiptDto(await getReceiptOrThrow(current.id, store.id, db), db);
   });
-
-  return buildReceiptDto(receipt);
 }
 
 async function deleteDraftReceipt({ id, store, account, storePermissions }) {

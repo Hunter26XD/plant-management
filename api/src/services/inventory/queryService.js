@@ -1,5 +1,6 @@
 const { camelize } = require('../../lib');
 const repository = require('../../repositories/inventoryRepository');
+const { transaction } = require('../../utils/transaction');
 const { catalogStoreIds } = require('../../utils/catalogStores');
 const { getReceiptOrThrow, buildReceiptDto } = require('./receiptReader');
 
@@ -25,8 +26,9 @@ async function getReceipts(storeId, query) {
 }
 
 async function getReceipt(id, storeId) {
-  const receipt = await getReceiptOrThrow(id, storeId);
-  return buildReceiptDto(receipt);
+  // Khóa chia sẻ để phần đầu phiếu và các dòng hàng thuộc cùng một phiên bản.
+  return transaction(async (db) => buildReceiptDto(
+    await getReceiptOrThrow(id, storeId, db, 'share'), db));
 }
 
 module.exports = { getSelectableItems, getStock, getReceipts, getReceipt };

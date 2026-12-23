@@ -4,7 +4,7 @@ const { transaction } = require('../../utils/transaction');
 const { getReceiptOrThrow, buildReceiptDto } = require('./receiptReader');
 
 async function confirmReceipt({ id, store, account }) {
-  const receipt = await transaction(async (db) => {
+  return transaction(async (db) => {
     const current = await getReceiptOrThrow(id, store.id, db, true);
 
     if (current.status !== 'draft') {
@@ -22,10 +22,8 @@ async function confirmReceipt({ id, store, account }) {
     await repository.increaseAccessoryStock(db, store.id, current.id);
     await repository.markReceiptConfirmed(db, current.id, account.id);
 
-    return getReceiptOrThrow(current.id, store.id, db);
+    return buildReceiptDto(await getReceiptOrThrow(current.id, store.id, db), db);
   });
-
-  return buildReceiptDto(receipt);
 }
 
 module.exports = { confirmReceipt };

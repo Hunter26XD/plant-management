@@ -2,7 +2,8 @@ const { HttpError } = require('../../errors');
 const repository = require('../../repositories/inventoryRepository');
 const { catalogStoreIds } = require('../../utils/catalogStores');
 
-async function validateItems(items, store) {
+// Chạy trong transaction của người gọi: khóa danh mục tới khi phiếu được ghi xong.
+async function validateItems(items, store, db) {
   const errors = {};
   const seen = new Set();
 
@@ -19,10 +20,8 @@ async function validateItems(items, store) {
   const variantIds = [...new Set(items.filter((item) => item.variantId != null).map((item) => item.variantId))];
   const accessoryIds = [...new Set(items.filter((item) => item.accessoryId != null).map((item) => item.accessoryId))];
 
-  const [validVariantIds, validAccessoryIds] = await Promise.all([
-    repository.findCatalogVariants(variantIds, storeIds),
-    repository.findCatalogAccessories(accessoryIds, storeIds),
-  ]);
+  const validVariantIds = await repository.findCatalogVariants(variantIds, storeIds, db);
+  const validAccessoryIds = await repository.findCatalogAccessories(accessoryIds, storeIds, db);
   const validVariants = new Set(validVariantIds);
   const validAccessories = new Set(validAccessoryIds);
 
