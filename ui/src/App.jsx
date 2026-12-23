@@ -15,6 +15,7 @@ import Accessories from './pages/Accessories.jsx';
 import Receipts from './pages/Receipts.jsx';
 import ReceiptEditor from './pages/ReceiptEditor.jsx';
 import Stock from './pages/Stock.jsx';
+import POS from './pages/POS.jsx';
 import { useStore } from './store.jsx';
 
 const useHome = () => {
@@ -55,6 +56,7 @@ function Protected() {
           {canStore('accessory:read') && <NavLink to="/accessories" className={cls}>Phụ kiện</NavLink>}
           {canStore('inventory:read') && <NavLink to="/inventory/receipts" className={cls}>Nhập kho</NavLink>}
           {canStore('inventory:read') && <NavLink to="/inventory/stock" className={cls}>Tồn kho</NavLink>}
+          {canStore('sales:read') && <NavLink to="/pos" className={cls}>Bán hàng</NavLink>}
           {can('account:read') && <NavLink to="/accounts" className={cls}>Tài khoản</NavLink>}
           {can('role:read') && <NavLink to="/roles" className={cls}>Vai trò</NavLink>}
           <NavLink to="/profile" className={cls}>Hồ sơ</NavLink>
@@ -94,6 +96,7 @@ export default function App() {
         <Route path="/inventory/receipts/new" element={<ReceiptEditor />} />
         <Route path="/inventory/receipts/:id" element={<ReceiptEditor />} />
         <Route path="/inventory/stock" element={<Stock />} />
+        <Route path="/pos" element={<POS />} />
         <Route path="/roles" element={<Roles />} />
         <Route path="/roles/:id" element={<RoleDetail />} />
       </Route>
