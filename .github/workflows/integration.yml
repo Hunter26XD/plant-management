@@ -9,18 +9,24 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # Database chỉ tồn tại trong job nên dùng trust, không cần mật khẩu trong repo.
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/pos_test
+      TEST_REDIS_URL: redis://localhost:6379/15
     services:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: pos_test
         ports: ['5432:5432']
         options: >-
-          --health-cmd pg_isready --health-interval 5s --health-retries 10
+          --health-cmd "pg_isready -U postgres -d pos_test" --health-interval 5s --health-retries 10
       redis:
         image: redis:7
         ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
@@ -30,7 +36,5 @@ jobs:
         working-directory: api
       - run: npm test
         working-directory: api
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/pos_test
       - run: npm install && npm run build
         working-directory: ui
