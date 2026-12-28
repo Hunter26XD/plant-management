@@ -33,10 +33,12 @@ async function findItem(db, storeIds, storeId, itemType, itemId, lock = false) {
          FROM plant_variants v
          JOIN plants p ON p.id = v.plant_id
         WHERE v.id = $2 AND p.store_id = ANY($1::bigint[])
-          AND v.active = true AND p.active = true`
+          AND v.active = true AND p.active = true
+        ${lock ? 'FOR SHARE OF v, p' : ''}`
     : `SELECT a.id, a.name, NULL::text AS sku, a.price
          FROM accessories a
-        WHERE a.id = $2 AND a.store_id = ANY($1::bigint[]) AND a.active = true`;
+        WHERE a.id = $2 AND a.store_id = ANY($1::bigint[]) AND a.active = true
+        ${lock ? 'FOR SHARE OF a' : ''}`;
   const { rows } = await db.query(query, [storeIds, itemId]);
   if (!rows[0]) return null;
 
