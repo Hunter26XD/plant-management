@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Field, FormError, Select, fmtMoney } from '../components.jsx';
+import { Field, FormError, Select } from '../components.jsx';
 import { getQuote } from '../services/pricingApi.js';
-import { RULE_TYPES } from './ruleTypes.js';
+import QuoteSteps from '../components/pricing/QuoteSteps.jsx';
 
 export default function PriceQuote() {
   const [form, setForm] = useState({ unitPrice: '25000', qty: '30', customerType: 'WHOLESALE', category: 'Sen đá' });
@@ -35,25 +35,7 @@ export default function PriceQuote() {
           <button>Tính giá</button>
         </div>
       </form>
-      {quote && (
-        <div className="card">
-          <table>
-            <thead><tr><th>Bước</th><th>Trước</th><th>Thay đổi</th><th>Sau</th></tr></thead>
-            <tbody>
-              <tr><td>Giá gốc</td><td /><td /><td>{fmtMoney(quote.base)}</td></tr>
-              {quote.steps.map((s) => (
-                <tr key={s.rule}>
-                  <td>{RULE_TYPES[s.rule]?.label || s.rule}</td>
-                  <td>{fmtMoney(s.before)}</td>
-                  <td>{s.after > s.before ? '+' : ''}{fmtMoney(s.after - s.before)}</td>
-                  <td>{fmtMoney(s.after)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="totals"><span>Tổng</span><span>{fmtMoney(quote.total)}</span></div>
-        </div>
-      )}
+      {quote && <QuoteSteps quote={quote} />}
     </>
   );
 }
