@@ -20,7 +20,7 @@ async function startApp() {
   const db = new Client({ connectionString: DATABASE_URL });
   await db.connect();
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
-  for (const file of ['schema.sql', 'seed.sql', 'migrations/005_retail_pos.sql']) {
+  for (const file of ['schema.sql', 'seed.sql', 'migrations/005_retail_pos.sql', 'migrations/006_pricing_rules.sql']) {
     await db.query(readFileSync(path.join(API_DIR, '..', 'db', file), 'utf8'));
   }
   const redis = createClient({ url: REDIS_URL });

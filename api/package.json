@@ -10,7 +10,8 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "create-admin": "node scripts/create-admin.js",
-    "test": "node --test --test-concurrency=1 test/integration/pos.test.js test/integration/inventory.test.js"
+    "test": "node --test --test-concurrency=1 test/integration/pos.test.js test/integration/inventory.test.js test/integration/pricing.test.js",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -21,5 +22,8 @@
     "pg": "^8.13.1",
     "redis": "^4.7.0",
     "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
   }
 }
