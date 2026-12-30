@@ -82,14 +82,13 @@ async function createOrder(db, { storeId, idempotencyKey, paymentMethod, totalAm
 }
 
 async function insertOrderItems(db, orderId, items) {
-  for (const item of items) {
-    await db.query(
-      `INSERT INTO sales_order_items
-         (order_id, item_type, item_id, item_name, sku, quantity, unit_price, line_total)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [orderId, item.itemType, item.itemId, item.name, item.sku, item.quantity, item.unitPrice, item.lineTotal]
-    );
-  }
+  await db.query(
+    `INSERT INTO sales_order_items
+       (order_id, item_type, item_id, item_name, sku, quantity, unit_price, line_total)
+     SELECT $1, i."itemType", i."itemId", i.name, i.sku, i.quantity, i."unitPrice", i."lineTotal"
+     FROM jsonb_to_recordset($2::jsonb) AS i("itemType" text, "itemId" bigint, name text, sku text,
+       quantity int, "unitPrice" bigint, "lineTotal" bigint)`,
+    [orderId, JSON.stringify(items)]);
 }
 
 async function findOrderForUpdate(db, orderId, storeId) {

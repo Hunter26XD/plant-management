@@ -7,13 +7,19 @@ async function findStore(db, id) {
   return rows[0];
 }
 
-async function itemExists(db, storeIds, { itemType, itemId }) {
-  const sql = itemType === 'variant'
-    ? `SELECT 1 FROM plant_variants v JOIN plants p ON p.id = v.plant_id
-       WHERE v.id = $1 AND p.store_id = ANY($2::bigint[])`
-    : 'SELECT 1 FROM accessories WHERE id = $1 AND store_id = ANY($2::bigint[])';
-  const { rowCount } = await db.query(sql, [itemId, storeIds]);
-  return rowCount > 0;
+// Đếm số mặt hàng trong danh sách thuộc danh mục của các cửa hàng storeIds
+async function countUsableItems(db, storeIds, items) {
+  const { rows } = await db.query(
+    `SELECT count(*)::int AS total
+     FROM jsonb_to_recordset($2::jsonb) AS i("itemType" text, "itemId" bigint)
+     WHERE (i."itemType" = 'variant' AND EXISTS (
+              SELECT 1 FROM plant_variants v JOIN plants p ON p.id = v.plant_id
+              WHERE v.id = i."itemId" AND p.store_id = ANY($1::bigint[])))
+        OR (i."itemType" = 'accessory' AND EXISTS (
+              SELECT 1 FROM accessories a
+              WHERE a.id = i."itemId" AND a.store_id = ANY($1::bigint[])))`,
+    [storeIds, JSON.stringify(items)]);
+  return rows[0].total;
 }
 
 async function insertTransfer(db, { fromStoreId, toStoreId, accountId }) {
@@ -24,11 +30,15 @@ async function insertTransfer(db, { fromStoreId, toStoreId, accountId }) {
   return rows[0];
 }
 
-async function insertLine(db, transferId, { itemType, itemId, quantity }) {
-  const column = itemType === 'variant' ? 'variant_id' : 'accessory_id';
+async function insertLines(db, transferId, lines) {
   await db.query(
-    `INSERT INTO transfer_lines (transfer_id, ${column}, quantity) VALUES ($1, $2, $3)`,
-    [transferId, itemId, quantity]);
+    `INSERT INTO transfer_lines (transfer_id, variant_id, accessory_id, quantity)
+     SELECT $1,
+            CASE WHEN i."itemType" = 'variant' THEN i."itemId" END,
+            CASE WHEN i."itemType" = 'accessory' THEN i."itemId" END,
+            i.quantity
+     FROM jsonb_to_recordset($2::jsonb) AS i("itemType" text, "itemId" bigint, quantity int)`,
+    [transferId, JSON.stringify(lines)]);
 }
 
 // FOR UPDATE: request thứ hai phải chờ, rồi đọc được trạng thái mới
@@ -51,15 +61,21 @@ async function markDispatched(db, id, accountId) {
     [id, accountId]);
 }
 
-async function setReceivedQuantity(db, lineId, quantity) {
-  await db.query('UPDATE transfer_lines SET received_quantity = $2 WHERE id = $1', [lineId, quantity]);
+async function setReceivedQuantities(db, lines) {
+  await db.query(
+    `UPDATE transfer_lines t SET received_quantity = i."receivedQuantity"
+     FROM jsonb_to_recordset($1::jsonb) AS i(id bigint, "receivedQuantity" int)
+     WHERE t.id = i.id`,
+    [JSON.stringify(lines)]);
 }
 
-async function insertDiscrepancy(db, transferId, { lineId, sent, received, reason }) {
+async function insertDiscrepancies(db, transferId, lines) {
   await db.query(
     `INSERT INTO transfer_discrepancies (transfer_id, line_id, sent_quantity, received_quantity, reason)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [transferId, lineId, sent, received, reason]);
+     SELECT $1, i.id, i.quantity, i."receivedQuantity", i.reason
+     FROM jsonb_to_recordset($2::jsonb)
+       AS i(id bigint, quantity int, "receivedQuantity" int, reason text)`,
+    [transferId, JSON.stringify(lines)]);
 }
 
 async function markReceived(db, id, status, accountId) {
@@ -69,6 +85,6 @@ async function markReceived(db, id, status, accountId) {
 }
 
 module.exports = {
-  findStore, itemExists, insertTransfer, insertLine, lockTransfer, listLines,
-  markDispatched, setReceivedQuantity, insertDiscrepancy, markReceived,
+  findStore, countUsableItems, insertTransfer, insertLines, lockTransfer, listLines,
+  markDispatched, setReceivedQuantities, insertDiscrepancies, markReceived,
 };
