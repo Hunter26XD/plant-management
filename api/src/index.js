@@ -21,6 +21,7 @@ app.use('/api/v1/categories', require('./routes/categories'));
 app.use('/api/v1/plants', require('./routes/plants'));
 app.use('/api/v1/accessories', require('./routes/accessories'));
 app.use('/api/v1/inventory', require('./routes/inventory'));
+app.use('/api/v1/transfers', require('./routes/transfers'));
 app.use('/api/v1/sales', require('./routes/sales'));
 app.use('/api/v1', require('./routes/pricing'));
 app.use('/api', notFound);

@@ -1,5 +1,6 @@
 const { HttpError } = require('../../errors');
 const repository = require('../../repositories/inventoryRepository');
+const stock = require('../../repositories/stockRepository');
 const { transaction } = require('../../utils/transaction');
 const { getReceiptOrThrow, buildReceiptDto } = require('./receiptReader');
 
@@ -20,6 +21,7 @@ async function confirmReceipt({ id, store, account }) {
 
     await repository.increaseVariantStock(db, store.id, current.id);
     await repository.increaseAccessoryStock(db, store.id, current.id);
+    await stock.recordReceiptMovements(db, store.id, current.id);
     await repository.markReceiptConfirmed(db, current.id, account.id);
 
     return buildReceiptDto(await getReceiptOrThrow(current.id, store.id, db), db);

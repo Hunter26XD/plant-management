@@ -10,7 +10,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "create-admin": "node scripts/create-admin.js",
-    "test": "node --test --test-concurrency=1 test/integration/pos.test.js test/integration/inventory.test.js test/integration/pricing.test.js",
+    "test": "node --test --test-concurrency=1 test/integration/pos.test.js test/integration/inventory.test.js test/integration/pricing.test.js test/integration/race.test.js test/integration/transfer.test.js",
     "test:unit": "vitest run"
   },
   "dependencies": {

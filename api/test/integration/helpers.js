@@ -20,7 +20,7 @@ async function startApp() {
   const db = new Client({ connectionString: DATABASE_URL });
   await db.connect();
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
-  for (const file of ['schema.sql', 'seed.sql', 'migrations/005_retail_pos.sql', 'migrations/006_pricing_rules.sql']) {
+  for (const file of ['schema.sql', 'seed.sql', 'migrations/005_retail_pos.sql', 'migrations/006_pricing_rules.sql', 'migrations/007_stock_transfers.sql']) {
     await db.query(readFileSync(path.join(API_DIR, '..', 'db', file), 'utf8'));
   }
   const redis = createClient({ url: REDIS_URL });
@@ -72,6 +72,11 @@ async function createProduct(db, storeId, quantity) {
     [storeId, `Phụ kiện ${Math.random()}`]);
   const id = Number(rows[0].id);
   await db.query('INSERT INTO stock_levels(store_id, accessory_id, quantity) VALUES ($1,$2,$3)', [storeId, id, quantity]);
+  if (quantity > 0) {
+    await db.query(
+      `INSERT INTO stock_movements(store_id, accessory_id, delta, reason) VALUES ($1,$2,$3,'opening')`,
+      [storeId, id, quantity]);
+  }
   return id;
 }
 

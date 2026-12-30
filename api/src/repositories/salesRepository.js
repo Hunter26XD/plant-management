@@ -92,17 +92,6 @@ async function insertOrderItems(db, orderId, items) {
   }
 }
 
-async function decreaseStock(db, storeId, item) {
-  const column = item.itemType === 'variant' ? 'variant_id' : 'accessory_id';
-  const { rows } = await db.query(
-    `UPDATE stock_levels SET quantity = quantity - $1, updated_at = now()
-      WHERE store_id = $2 AND ${column} = $3 AND quantity >= $1
-      RETURNING quantity`,
-    [item.quantity, storeId, item.itemId]
-  );
-  return rows[0] || null;
-}
-
 async function findOrderForUpdate(db, orderId, storeId) {
   const { rows } = await db.query(
     `SELECT * FROM sales_orders WHERE id = $1 AND store_id = $2 FOR UPDATE`,
@@ -119,24 +108,6 @@ async function getOrderItems(db, orderId) {
   return rows;
 }
 
-async function restoreStock(db, storeId, item) {
-  if (item.item_type === 'variant') {
-    await db.query(
-      `INSERT INTO stock_levels (store_id, variant_id, quantity) VALUES ($1,$2,$3)
-       ON CONFLICT (store_id, variant_id) WHERE variant_id IS NOT NULL
-       DO UPDATE SET quantity = stock_levels.quantity + EXCLUDED.quantity, updated_at = now()`,
-      [storeId, item.item_id, item.quantity]
-    );
-  } else {
-    await db.query(
-      `INSERT INTO stock_levels (store_id, accessory_id, quantity) VALUES ($1,$2,$3)
-       ON CONFLICT (store_id, accessory_id) WHERE accessory_id IS NOT NULL
-       DO UPDATE SET quantity = stock_levels.quantity + EXCLUDED.quantity, updated_at = now()`,
-      [storeId, item.item_id, item.quantity]
-    );
-  }
-}
-
 async function markCancelled(db, orderId, accountId) {
   await db.query(
     `UPDATE sales_orders SET status = 'cancelled', cancelled_by = $1, cancelled_at = now()
@@ -144,5 +115,5 @@ async function markCancelled(db, orderId, accountId) {
   );
 }
 
-module.exports = { lockRequest, findOrderByKey, listOrders, listItems, findItem, createOrder, insertOrderItems, decreaseStock,
-  findOrderForUpdate, getOrderItems, restoreStock, markCancelled };
+module.exports = { lockRequest, findOrderByKey, listOrders, listItems, findItem, createOrder, insertOrderItems,
+  findOrderForUpdate, getOrderItems, markCancelled };
