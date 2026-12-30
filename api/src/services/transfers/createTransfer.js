@@ -14,18 +14,16 @@ async function createTransfer({ body, store, account }) {
       throw new HttpError(400, 'VALIDATION_ERROR', 'Chi nhánh nhận không hợp lệ');
     }
 
-    for (const line of body.lines) {
-      const usableByBoth = await repository.itemExists(db, catalogStoreIds(store), line)
-        && await repository.itemExists(db, catalogStoreIds(target), line);
-      if (!usableByBoth) {
-        throw new HttpError(400, 'VALIDATION_ERROR', 'Có mặt hàng không thuộc danh mục của cả hai chi nhánh');
-      }
+    const usableBySource = await repository.countUsableItems(db, catalogStoreIds(store), body.lines);
+    const usableByTarget = await repository.countUsableItems(db, catalogStoreIds(target), body.lines);
+    if (usableBySource !== body.lines.length || usableByTarget !== body.lines.length) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Có mặt hàng không thuộc danh mục của cả hai chi nhánh');
     }
 
     const transfer = await repository.insertTransfer(db, {
       fromStoreId: store.id, toStoreId: target.id, accountId: account.id,
     });
-    for (const line of body.lines) await repository.insertLine(db, transfer.id, line);
+    await repository.insertLines(db, transfer.id, body.lines);
 
     return { ...transfer, lines: await repository.listLines(db, transfer.id) };
   });

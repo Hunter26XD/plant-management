@@ -2,7 +2,6 @@ const { HttpError } = require('../../errors');
 const { transaction } = require('../../utils/transaction');
 const transfers = require('../../repositories/transferRepository');
 const stock = require('../../repositories/stockRepository');
-const { lockOrder } = require('../sales/common');
 
 async function dispatchTransfer({ id, store, account }) {
   return transaction(async (db) => {
@@ -14,16 +13,13 @@ async function dispatchTransfer({ id, store, account }) {
       throw new HttpError(409, 'INVALID_STATUS', 'Phiếu này đã được xuất kho');
     }
 
-    // Khóa tồn theo cùng thứ tự với bán hàng để tránh deadlock
-    const lines = (await transfers.listLines(db, id)).sort(lockOrder);
-    for (const line of lines) {
-      if (!(await stock.decreaseStock(db, store.id, line))) {
-        throw new HttpError(409, 'INSUFFICIENT_STOCK', 'Không đủ tồn kho để xuất', { lineId: line.id });
-      }
-      await stock.recordMovement(db, {
-        ...line, storeId: store.id, delta: -line.quantity, reason: 'transfer_out', refId: id,
-      });
+    const lines = await transfers.listLines(db, id);
+    if (!(await stock.decreaseStock(db, store.id, lines))) {
+      throw new HttpError(409, 'INSUFFICIENT_STOCK', 'Không đủ tồn kho để xuất');
     }
+    await stock.recordMovements(db, {
+      storeId: store.id, items: lines, direction: -1, reason: 'transfer_out', refId: id,
+    });
 
     await transfers.markDispatched(db, id, account.id);
     return { id, status: 'IN_TRANSIT' };

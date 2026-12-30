@@ -1,5 +1,5 @@
 const { spawn } = require('child_process');
-const { readFileSync } = require('fs');
+const { readFileSync, readdirSync } = require('fs');
 const path = require('path');
 const { Client } = require('pg');
 const { createClient } = require('redis');
@@ -10,6 +10,13 @@ const PORT = process.env.TEST_PORT || 3999;
 const BASE = `http://localhost:${PORT}/api/v1`;
 const PASSWORD = 'MatKhau123';
 const API_DIR = path.join(__dirname, '..', '..');
+const DB_DIR = path.join(API_DIR, '..', 'db');
+
+// Tự lấy mọi migration theo số thứ tự, thêm file mới không phải sửa test
+const migrations = readdirSync(path.join(DB_DIR, 'migrations'))
+  .filter((file) => file.endsWith('.sql'))
+  .sort()
+  .map((file) => `migrations/${file}`);
 
 // Test xóa sạch database, nên chỉ chấp nhận tên kết thúc bằng _test.
 if (!DATABASE_URL || !new URL(DATABASE_URL).pathname.endsWith('_test')) {
@@ -20,8 +27,8 @@ async function startApp() {
   const db = new Client({ connectionString: DATABASE_URL });
   await db.connect();
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
-  for (const file of ['schema.sql', 'seed.sql', 'migrations/005_retail_pos.sql', 'migrations/006_pricing_rules.sql', 'migrations/007_stock_transfers.sql']) {
-    await db.query(readFileSync(path.join(API_DIR, '..', 'db', file), 'utf8'));
+  for (const file of ['schema.sql', 'seed.sql', ...migrations]) {
+    await db.query(readFileSync(path.join(DB_DIR, file), 'utf8'));
   }
   const redis = createClient({ url: REDIS_URL });
   await redis.connect();

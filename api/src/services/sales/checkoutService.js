@@ -40,6 +40,7 @@ async function lockLine(db, store, requested) {
   };
 }
 
+// Cố ý tuần tự: mỗi dòng được khóa theo thứ tự cố định và dùng chung một kết nối
 async function lockLines(db, store, requestedItems) {
   const locked = new Map();
   for (const requested of [...requestedItems].sort(lockOrder)) {
@@ -49,14 +50,12 @@ async function lockLines(db, store, requestedItems) {
 }
 
 async function decreaseStock(db, store, items, orderId) {
-  for (const item of [...items].sort(lockOrder)) {
-    if (!(await stock.decreaseStock(db, store.id, item))) {
-      throw new HttpError(409, 'INSUFFICIENT_STOCK', 'Tồn kho đã thay đổi, vui lòng tải lại giỏ hàng');
-    }
-    await stock.recordMovement(db, {
-      ...item, storeId: store.id, delta: -item.quantity, reason: 'sale', refId: orderId,
-    });
+  if (!(await stock.decreaseStock(db, store.id, items))) {
+    throw new HttpError(409, 'INSUFFICIENT_STOCK', 'Tồn kho đã thay đổi, vui lòng tải lại giỏ hàng');
   }
+  await stock.recordMovements(db, {
+    storeId: store.id, items, direction: -1, reason: 'sale', refId: orderId,
+  });
 }
 
 // Chạy trong transaction của người gọi.

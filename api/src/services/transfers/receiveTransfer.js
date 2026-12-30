@@ -2,7 +2,6 @@ const { HttpError } = require('../../errors');
 const { transaction } = require('../../utils/transaction');
 const transfers = require('../../repositories/transferRepository');
 const stock = require('../../repositories/stockRepository');
-const { lockOrder } = require('../sales/common');
 
 // Phải khai số thực nhận cho đúng và đủ mọi dòng của phiếu
 function matchLines(lines, received) {
@@ -10,27 +9,7 @@ function matchLines(lines, received) {
   if (byId.size !== lines.length || lines.some((line) => !byId.has(line.id))) {
     throw new HttpError(400, 'VALIDATION_ERROR', 'Cần nhập số thực nhận cho đủ mọi dòng của phiếu');
   }
-  return lines.map((line) => ({ ...line, ...byId.get(line.id) })).sort(lockOrder);
-}
-
-async function receiveLine(db, { transferId, storeId, line }) {
-  const { receivedQuantity: quantity } = line;
-  await transfers.setReceivedQuantity(db, line.id, quantity);
-
-  if (quantity > 0) {
-    await stock.increaseStock(db, storeId, { ...line, quantity });
-    await stock.recordMovement(db, {
-      ...line, storeId, delta: quantity, reason: 'transfer_in', refId: transferId,
-    });
-  }
-
-  const matched = quantity === line.quantity;
-  if (!matched) {
-    await transfers.insertDiscrepancy(db, transferId, {
-      lineId: line.id, sent: line.quantity, received: quantity, reason: line.reason ?? null,
-    });
-  }
-  return matched;
+  return lines.map((line) => ({ ...line, ...byId.get(line.id) }));
 }
 
 async function receiveTransfer({ id, body, store, account }) {
@@ -44,13 +23,18 @@ async function receiveTransfer({ id, body, store, account }) {
     }
 
     const lines = matchLines(await transfers.listLines(db, id), body.lines);
-    let allMatched = true;
-    for (const line of lines) {
-      const matched = await receiveLine(db, { transferId: id, storeId: store.id, line });
-      allMatched = allMatched && matched;
-    }
+    await transfers.setReceivedQuantities(db, lines);
 
-    const status = allMatched ? 'RECEIVED' : 'RECEIVED_WITH_DISCREPANCY';
+    const items = lines.map((line) => ({ ...line, quantity: line.receivedQuantity }));
+    await stock.increaseStock(db, store.id, items);
+    await stock.recordMovements(db, {
+      storeId: store.id, items, direction: 1, reason: 'transfer_in', refId: id,
+    });
+
+    const mismatched = lines.filter((line) => line.receivedQuantity !== line.quantity);
+    await transfers.insertDiscrepancies(db, id, mismatched);
+
+    const status = mismatched.length === 0 ? 'RECEIVED' : 'RECEIVED_WITH_DISCREPANCY';
     await transfers.markReceived(db, id, status, account.id);
     return { id, status };
   });
