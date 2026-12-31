@@ -1,6 +1,7 @@
 const { HttpError } = require('../../errors');
 const { camelize } = require('../../lib');
 const repository = require('../../repositories/salesRepository');
+const stock = require('../../repositories/stockRepository');
 const { catalogStoreIds, lockOrder, itemKey } = require('./common');
 
 const signature = (paymentMethod, items) => JSON.stringify([paymentMethod,
@@ -39,6 +40,7 @@ async function lockLine(db, store, requested) {
   };
 }
 
+// Cố ý tuần tự: mỗi dòng được khóa theo thứ tự cố định và dùng chung một kết nối
 async function lockLines(db, store, requestedItems) {
   const locked = new Map();
   for (const requested of [...requestedItems].sort(lockOrder)) {
@@ -47,12 +49,13 @@ async function lockLines(db, store, requestedItems) {
   return requestedItems.map((item) => locked.get(itemKey(item))); // giữ thứ tự của giỏ
 }
 
-async function decreaseStock(db, store, items) {
-  for (const item of [...items].sort(lockOrder)) {
-    if (!(await repository.decreaseStock(db, store.id, item))) {
-      throw new HttpError(409, 'INSUFFICIENT_STOCK', 'Tồn kho đã thay đổi, vui lòng tải lại giỏ hàng');
-    }
+async function decreaseStock(db, store, items, orderId) {
+  if (!(await stock.decreaseStock(db, store.id, items))) {
+    throw new HttpError(409, 'INSUFFICIENT_STOCK', 'Tồn kho đã thay đổi, vui lòng tải lại giỏ hàng');
   }
+  await stock.recordMovements(db, {
+    storeId: store.id, items, direction: -1, reason: 'sale', refId: orderId,
+  });
 }
 
 // Chạy trong transaction của người gọi.
@@ -68,7 +71,7 @@ async function createSale(db, { body, store, account }) {
     paymentMethod: body.paymentMethod, totalAmount, accountId: account.id,
   });
   await repository.insertOrderItems(db, order.id, items);
-  await decreaseStock(db, store, items);
+  await decreaseStock(db, store, items, order.id);
   return { ...camelize(order), totalAmount, items };
 }
 

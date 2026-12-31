@@ -82,25 +82,13 @@ async function createOrder(db, { storeId, idempotencyKey, paymentMethod, totalAm
 }
 
 async function insertOrderItems(db, orderId, items) {
-  for (const item of items) {
-    await db.query(
-      `INSERT INTO sales_order_items
-         (order_id, item_type, item_id, item_name, sku, quantity, unit_price, line_total)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [orderId, item.itemType, item.itemId, item.name, item.sku, item.quantity, item.unitPrice, item.lineTotal]
-    );
-  }
-}
-
-async function decreaseStock(db, storeId, item) {
-  const column = item.itemType === 'variant' ? 'variant_id' : 'accessory_id';
-  const { rows } = await db.query(
-    `UPDATE stock_levels SET quantity = quantity - $1, updated_at = now()
-      WHERE store_id = $2 AND ${column} = $3 AND quantity >= $1
-      RETURNING quantity`,
-    [item.quantity, storeId, item.itemId]
-  );
-  return rows[0] || null;
+  await db.query(
+    `INSERT INTO sales_order_items
+       (order_id, item_type, item_id, item_name, sku, quantity, unit_price, line_total)
+     SELECT $1, i."itemType", i."itemId", i.name, i.sku, i.quantity, i."unitPrice", i."lineTotal"
+     FROM jsonb_to_recordset($2::jsonb) AS i("itemType" text, "itemId" bigint, name text, sku text,
+       quantity int, "unitPrice" bigint, "lineTotal" bigint)`,
+    [orderId, JSON.stringify(items)]);
 }
 
 async function findOrderForUpdate(db, orderId, storeId) {
@@ -119,24 +107,6 @@ async function getOrderItems(db, orderId) {
   return rows;
 }
 
-async function restoreStock(db, storeId, item) {
-  if (item.item_type === 'variant') {
-    await db.query(
-      `INSERT INTO stock_levels (store_id, variant_id, quantity) VALUES ($1,$2,$3)
-       ON CONFLICT (store_id, variant_id) WHERE variant_id IS NOT NULL
-       DO UPDATE SET quantity = stock_levels.quantity + EXCLUDED.quantity, updated_at = now()`,
-      [storeId, item.item_id, item.quantity]
-    );
-  } else {
-    await db.query(
-      `INSERT INTO stock_levels (store_id, accessory_id, quantity) VALUES ($1,$2,$3)
-       ON CONFLICT (store_id, accessory_id) WHERE accessory_id IS NOT NULL
-       DO UPDATE SET quantity = stock_levels.quantity + EXCLUDED.quantity, updated_at = now()`,
-      [storeId, item.item_id, item.quantity]
-    );
-  }
-}
-
 async function markCancelled(db, orderId, accountId) {
   await db.query(
     `UPDATE sales_orders SET status = 'cancelled', cancelled_by = $1, cancelled_at = now()
@@ -144,5 +114,5 @@ async function markCancelled(db, orderId, accountId) {
   );
 }
 
-module.exports = { lockRequest, findOrderByKey, listOrders, listItems, findItem, createOrder, insertOrderItems, decreaseStock,
-  findOrderForUpdate, getOrderItems, restoreStock, markCancelled };
+module.exports = { lockRequest, findOrderByKey, listOrders, listItems, findItem, createOrder, insertOrderItems,
+  findOrderForUpdate, getOrderItems, markCancelled };
